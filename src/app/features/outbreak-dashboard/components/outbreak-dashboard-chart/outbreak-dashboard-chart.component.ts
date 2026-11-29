@@ -68,6 +68,7 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
 
   // chart instance
   private _chart: Chart;
+  private _holder: HTMLElement;
   private _renderTimer: ReturnType<typeof setTimeout>;
   private _loadTimer: ReturnType<typeof setTimeout>;
   private _countTimer: ReturnType<typeof setInterval>;
@@ -352,10 +353,37 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
    * Destroy the chart
    */
   private destroyChart(): void {
-    if (this._chart) {
-      this._chart.destroy();
-      this._chart = null;
+    if (!this._chart) {
+      return;
     }
+
+    // billboard.js fails if a chart is destroyed while it is animating:
+    // the old chart is hidden right away (it has its own holder) & destroyed after its animation
+    const chart: Chart = this._chart;
+    const holder: HTMLElement = this._holder;
+    this._chart = null;
+    this._holder = null;
+    if (holder) {
+      holder.style.display = 'none';
+    }
+    setTimeout(() => {
+      try {
+        chart.destroy();
+      } catch (e) {
+        // already gone
+      }
+      holder?.remove();
+    }, OutbreakDashboardChartComponent.ANIMATION_DURATION + 300);
+  }
+
+  /**
+   * New element where a chart is drawn (one per drawing, see destroyChart)
+   */
+  private newHolder(): HTMLElement {
+    const holder: HTMLElement = document.createElement('div');
+    document.getElementById(this.chartId).appendChild(holder);
+    this._holder = holder;
+    return holder;
   }
 
   /**
@@ -412,7 +440,7 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
         colors[category.label] = this.colorOf(index, total);
       });
       this._chart = bb.generate({
-        bindto: `#${this.chartId}`,
+        bindto: this.newHolder(),
         size: {
           height: this.chartHeight
         },
@@ -451,7 +479,7 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
     const label: string = this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_TABLE_COUNT');
     if (this.chart.chart === 'line') {
       this._chart = bb.generate({
-        bindto: `#${this.chartId}`,
+        bindto: this.newHolder(),
         size: {
           height: this.chartHeight
         },
@@ -523,7 +551,7 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
     const horizontal: boolean = this.isHorizontal;
     const histogram: boolean = this.chart.chart === 'histogram';
     this._chart = bb.generate({
-      bindto: `#${this.chartId}`,
+      bindto: this.newHolder(),
       size: {
         height: this.chartHeight
       },
