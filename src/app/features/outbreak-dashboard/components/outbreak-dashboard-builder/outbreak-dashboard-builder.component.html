@@ -1,0 +1,453 @@
+<!-- Options of a chart (kind of variable, chart, order, ranges, dates, title) -->
+<ng-template #chartOptions let-item="item" let-single="single">
+  <div class="gd-odb-options" [class.gd-odb-options-single]="single">
+
+    <!-- Kind of variable -->
+    <div class="gd-odb-option">
+      <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SCALE' | translate}}</label>
+      <div class="gd-odb-chips">
+        <button
+          *ngFor="let scale of item.variable.scales"
+          type="button"
+          class="gd-odb-chip"
+          [class.gd-odb-chip-active]="item.chart.scale === scale"
+          [matTooltip]="('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (scale | uppercase) + '_DESCRIPTION') | translate"
+          (click)="setScale(item, scale)">
+          <mat-icon>{{scaleIcons[scale]}}</mat-icon>
+          {{('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (scale | uppercase)) | translate}}
+        </button>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="gd-odb-option">
+      <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_CHART' | translate}}</label>
+      <div class="gd-odb-chips">
+        <button
+          *ngFor="let chart of chartsOf(item)"
+          type="button"
+          class="gd-odb-chip"
+          [class.gd-odb-chip-active]="item.chart.chart === chart"
+          (click)="setChart(item, chart)">
+          <mat-icon>{{chartIcons[chart]}}</mat-icon>
+          {{('LNG_PAGE_OUTBREAK_DASHBOARD_CHART_' + (chart | uppercase)) | translate}}
+        </button>
+      </div>
+    </div>
+
+    <!-- Order of the categories -->
+    <div *ngIf="item.chart.scale === 'ordinal' && item.chart.order?.length" class="gd-odb-option gd-odb-option-wide">
+      <label>
+        {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ORDER' | translate}}
+        <button type="button" mat-button color="primary" class="gd-odb-link" (click)="reverseOrder(item)">
+          <mat-icon>swap_vert</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ORDER_REVERSE' | translate}}
+        </button>
+      </label>
+      <small>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ORDER_HELP' | translate}}</small>
+      <ol cdkDropList class="gd-odb-order" (cdkDropListDropped)="dropOrder(item, $event)">
+        <li *ngFor="let value of item.chart.order; let index = index; let last = last" cdkDrag class="gd-odb-order-item">
+          <mat-icon cdkDragHandle class="gd-odb-order-handle">drag_indicator</mat-icon>
+          <span class="gd-odb-order-position">{{index + 1}}</span>
+          <span class="gd-odb-order-label">{{answerLabel(item, value)}}</span>
+          <button type="button" mat-icon-button [disabled]="index === 0" (click)="moveOrder(item, index, -1)">
+            <mat-icon>arrow_upward</mat-icon>
+          </button>
+          <button type="button" mat-icon-button [disabled]="last" (click)="moveOrder(item, index, 1)">
+            <mat-icon>arrow_downward</mat-icon>
+          </button>
+        </li>
+      </ol>
+    </div>
+
+    <!-- Ranges -->
+    <div *ngIf="item.chart.scale === 'continuous'" class="gd-odb-option gd-odb-option-wide">
+      <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BINS' | translate}}</label>
+      <mat-radio-group
+        class="gd-odb-radios"
+        [ngModel]="item.chart.bins?.mode || 'auto'"
+        (ngModelChange)="setBinsMode(item, $event)">
+        <mat-radio-button value="auto">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BINS_AUTO' | translate}}</mat-radio-button>
+        <mat-radio-button value="custom">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BINS_CUSTOM' | translate}}</mat-radio-button>
+      </mat-radio-group>
+
+      <div *ngIf="(item.chart.bins?.mode || 'auto') === 'auto'" class="gd-odb-chips">
+        <span class="gd-odb-hint">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BINS_COUNT' | translate}}</span>
+        <button
+          type="button"
+          class="gd-odb-chip gd-odb-chip-small"
+          [class.gd-odb-chip-active]="!item.chart.bins?.count"
+          (click)="setBinsCount(item, null)">
+          {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BINS_COUNT_AUTO' | translate}}
+        </button>
+        <button
+          *ngFor="let count of autoBinCounts"
+          type="button"
+          class="gd-odb-chip gd-odb-chip-small"
+          [class.gd-odb-chip-active]="item.chart.bins?.count === count"
+          (click)="setBinsCount(item, count)">
+          {{count}}
+        </button>
+      </div>
+
+      <ng-container *ngIf="item.chart.bins?.mode === 'custom'">
+        <mat-form-field appearance="outline" class="gd-odb-edges">
+          <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BINS_EDGES' | translate}}</mat-label>
+          <input
+            matInput
+            [ngModel]="item.edgesText"
+            (ngModelChange)="setEdgesText(item, $event)"
+            placeholder="18, 30, 45, 60">
+          <mat-hint>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BINS_EDGES_HELP' | translate}}</mat-hint>
+        </mat-form-field>
+        <div class="gd-odb-ranges">
+          <span *ngFor="let label of rangeLabels(item)" class="gd-odb-range">{{label}}</span>
+        </div>
+      </ng-container>
+    </div>
+
+    <!-- Grouping of the dates -->
+    <div *ngIf="item.chart.scale === 'date'" class="gd-odb-option">
+      <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_DATE_GROUP' | translate}}</label>
+      <div class="gd-odb-chips">
+        <button
+          *ngFor="let group of dateGroups"
+          type="button"
+          class="gd-odb-chip"
+          [class.gd-odb-chip-active]="item.chart.dateGroup === group"
+          (click)="setDateGroup(item, group)">
+          {{('LNG_PAGE_OUTBREAK_DASHBOARD_DATE_GROUP_' + (group | uppercase)) | translate}}
+        </button>
+      </div>
+    </div>
+
+    <!-- Title & size -->
+    <div *ngIf="single" class="gd-odb-option gd-odb-option-wide gd-odb-title-size">
+      <mat-form-field appearance="outline">
+        <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_TITLE' | translate}}</mat-label>
+        <input
+          matInput
+          maxlength="200"
+          [placeholder]="t(item.variable.text)"
+          [(ngModel)]="item.chart.title"
+          (ngModelChange)="refreshPreview(true)">
+      </mat-form-field>
+      <mat-button-toggle-group
+        [(ngModel)]="item.chart.size"
+        (ngModelChange)="refreshPreview(true)">
+        <mat-button-toggle value="half">
+          <mat-icon>view_column</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_HALF' | translate}}
+        </mat-button-toggle>
+        <mat-button-toggle value="full">
+          <mat-icon>view_agenda</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_FULL' | translate}}
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+  </div>
+</ng-template>
+
+<!-- ======================================================================= -->
+<!-- Create the dashboard -->
+<!-- ======================================================================= -->
+<section *ngIf="mode === 'create'" class="gd-odb">
+
+  <!-- Steps -->
+  <ol class="gd-odb-steps">
+    <li [class.gd-odb-step-active]="step === 1" [class.gd-odb-step-done]="step > 1" (click)="step = 1">
+      <span class="gd-odb-step-number"><mat-icon *ngIf="step > 1">check</mat-icon><ng-container *ngIf="step === 1">1</ng-container></span>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_STEP_SOURCES' | translate}}</span>
+    </li>
+    <li class="gd-odb-step-line"></li>
+    <li [class.gd-odb-step-active]="step === 2">
+      <span class="gd-odb-step-number">2</span>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_STEP_REVIEW' | translate}}</span>
+    </li>
+    <li class="gd-odb-step-line"></li>
+    <li>
+      <span class="gd-odb-step-number"><mat-icon>auto_awesome</mat-icon></span>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_STEP_GENERATE' | translate}}</span>
+    </li>
+  </ol>
+
+  <!-- Step 1: questionnaires -->
+  <ng-container *ngIf="step === 1">
+    <header class="gd-odb-intro">
+      <h2>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SOURCES_TITLE' | translate}}</h2>
+      <p>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SOURCES_HELP' | translate}}</p>
+    </header>
+
+    <div *ngIf="!sources.length" class="gd-odb-empty">
+      <mat-icon>quiz</mat-icon>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_NO_SOURCES' | translate}}</span>
+    </div>
+
+    <div class="gd-odb-sources">
+      <button
+        *ngFor="let source of sources; let index = index"
+        type="button"
+        class="gd-odb-source"
+        [class.gd-odb-source-active]="chosenSources[source.key]"
+        [style.animation-delay.ms]="index * 60"
+        (click)="toggleSource(source)">
+        <span class="gd-odb-source-check"><mat-icon>{{chosenSources[source.key] ? 'check_circle' : 'radio_button_unchecked'}}</mat-icon></span>
+        <span class="gd-odb-source-icon"><mat-icon>{{sourceIcons[source.key] || 'assignment'}}</mat-icon></span>
+        <strong>{{source.label | translate}}</strong>
+        <small>
+          {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SOURCE_STATS' | translate: {variables: sourceStats(source).variables, answered: sourceStats(source).answered, records: source.total} }}
+        </small>
+      </button>
+    </div>
+
+    <footer class="gd-odb-footer">
+      <button type="button" mat-flat-button color="text" (click)="cancel.emit()">
+        {{'LNG_COMMON_BUTTON_CANCEL' | translate}}
+      </button>
+      <span class="gd-odb-spacer"></span>
+      <button type="button" mat-flat-button color="primary" [disabled]="!hasChosenSources" (click)="goToReview()">
+        {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_NEXT' | translate}}
+        <mat-icon>arrow_forward</mat-icon>
+      </button>
+    </footer>
+  </ng-container>
+
+  <!-- Step 2: review the variables -->
+  <ng-container *ngIf="step === 2">
+    <header class="gd-odb-intro">
+      <h2>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_REVIEW_TITLE' | translate}}</h2>
+      <p>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_REVIEW_HELP' | translate}}</p>
+    </header>
+
+    <!-- Decisions waiting -->
+    <div *ngIf="pendingReviewCount > 0" class="gd-odb-callout">
+      <mat-icon>rule</mat-icon>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_PENDING' | translate: {count: pendingReviewCount} }}</span>
+      <span class="gd-odb-spacer"></span>
+      <button type="button" mat-button color="primary" (click)="onlyReview = !onlyReview">
+        {{(onlyReview ? 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SHOW_ALL' : 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SHOW_PENDING') | translate}}
+      </button>
+      <button type="button" mat-flat-button color="primary" (click)="confirmAll()">
+        <mat-icon>done_all</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ACCEPT_ALL' | translate}}
+      </button>
+    </div>
+
+    <!-- Search -->
+    <div class="gd-odb-toolbar">
+      <mat-form-field appearance="outline" class="gd-odb-search">
+        <mat-icon matPrefix>search</mat-icon>
+        <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SEARCH' | translate}}</mat-label>
+        <input matInput [(ngModel)]="search">
+      </mat-form-field>
+      <mat-slide-toggle [(ngModel)]="onlySelected" color="primary">
+        {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ONLY_SELECTED' | translate}}
+      </mat-slide-toggle>
+    </div>
+
+    <!-- Sources -->
+    <section *ngFor="let source of reviewSources" class="gd-odb-group">
+      <header class="gd-odb-group-header">
+        <mat-icon>{{sourceIcons[source.key] || 'assignment'}}</mat-icon>
+        <h3>{{source.label | translate}}</h3>
+        <small>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_RECORDS' | translate: {count: source.total} }}</small>
+        <span class="gd-odb-spacer"></span>
+        <button type="button" mat-button color="primary" (click)="selectAll(source, 'suggested')">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SELECT_SUGGESTED' | translate}}</button>
+        <button type="button" mat-button color="primary" (click)="selectAll(source, 'all')">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SELECT_ALL' | translate}}</button>
+        <button type="button" mat-button (click)="selectAll(source, 'none')">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SELECT_NONE' | translate}}</button>
+      </header>
+
+      <div *ngIf="!itemsOf(source).length" class="gd-odb-group-empty">
+        {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_NOTHING_FOUND' | translate}}
+      </div>
+
+      <div
+        *ngFor="let item of itemsOf(source)"
+        class="gd-odb-item"
+        [class.gd-odb-item-selected]="item.selected"
+        [class.gd-odb-item-review]="needsReview(item)"
+        [class.gd-odb-item-child]="item.variable.parent">
+
+        <div class="gd-odb-item-row">
+          <mat-checkbox color="primary" [(ngModel)]="item.selected"></mat-checkbox>
+
+          <div class="gd-odb-item-text" (click)="item.selected = !item.selected">
+            <strong>{{t(item.variable.text) || item.variable.variable}}</strong>
+            <small>
+              <span class="gd-odb-variable">{{item.variable.variable}}</span>
+              <span class="gd-odb-coverage" [class.gd-odb-coverage-low]="source.total && item.variable.answered < source.total * 0.2">
+                <span class="gd-odb-coverage-bar"><span [style.width.%]="source.total ? (item.variable.answered * 100) / source.total : 0"></span></span>
+                {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ANSWERED' | translate: {answered: item.variable.answered, total: source.total} }}
+              </span>
+              <span *ngIf="item.variable.inactive" class="gd-odb-badge">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_INACTIVE' | translate}}</span>
+            </small>
+          </div>
+
+          <!-- Summary of the decision -->
+          <button
+            type="button"
+            class="gd-odb-summary"
+            [matTooltip]="item.variable.suggestion.reason ? (item.variable.suggestion.reason | translate) : ''"
+            (click)="item.expanded = !item.expanded">
+            <mat-icon>{{scaleIcons[item.chart.scale]}}</mat-icon>
+            <span>{{('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (item.chart.scale | uppercase)) | translate}}</span>
+            <span class="gd-odb-summary-sep">·</span>
+            <mat-icon>{{chartIcons[item.chart.chart]}}</mat-icon>
+            <mat-icon class="gd-odb-summary-expand">{{item.expanded ? 'expand_less' : 'expand_more'}}</mat-icon>
+          </button>
+
+          <!-- Needs a decision -->
+          <button
+            *ngIf="needsReview(item)"
+            type="button"
+            mat-stroked-button
+            color="primary"
+            class="gd-odb-confirm"
+            (click)="confirm(item)">
+            <mat-icon>check</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ACCEPT' | translate}}
+          </button>
+        </div>
+
+        <!-- Why it needs a decision -->
+        <div *ngIf="needsReview(item) && item.variable.suggestion.reason" class="gd-odb-item-reason">
+          <mat-icon>lightbulb</mat-icon>
+          <span>{{item.variable.suggestion.reason | translate}}</span>
+          <button type="button" mat-button color="primary" (click)="item.expanded = true">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ADJUST' | translate}}</button>
+        </div>
+
+        <!-- Options -->
+        <div *ngIf="item.expanded" class="gd-odb-item-options">
+          <ng-container *ngTemplateOutlet="chartOptions; context: {item: item, single: false}"></ng-container>
+        </div>
+      </div>
+
+      <!-- Questions without answers -->
+      <button
+        *ngIf="unansweredCount(source) > 0 && !search"
+        type="button"
+        mat-button
+        class="gd-odb-unanswered"
+        (click)="showUnanswered[source.key] = !showUnanswered[source.key]">
+        <mat-icon>{{showUnanswered[source.key] ? 'expand_less' : 'expand_more'}}</mat-icon>
+        {{(showUnanswered[source.key] ? 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_HIDE_UNANSWERED' : 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SHOW_UNANSWERED') | translate: {count: unansweredCount(source)} }}
+      </button>
+    </section>
+
+    <!-- Generate -->
+    <footer class="gd-odb-footer gd-odb-footer-sticky">
+      <button type="button" mat-flat-button color="text" (click)="cancel.emit()">
+        {{'LNG_COMMON_BUTTON_CANCEL' | translate}}
+      </button>
+      <button *ngIf="!charts?.length" type="button" mat-flat-button color="text" (click)="step = 1">
+        <mat-icon>arrow_back</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BACK' | translate}}
+      </button>
+      <span class="gd-odb-spacer"></span>
+      <span class="gd-odb-count">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SELECTED_COUNT' | translate: {count: selectedItems.length} }}</span>
+      <button
+        type="button"
+        mat-flat-button
+        color="primary"
+        class="gd-odb-generate"
+        [disabled]="!selectedItems.length"
+        (click)="generate()">
+        <mat-icon>auto_awesome</mat-icon>
+        {{(charts?.length ? 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_UPDATE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_GENERATE') | translate}}
+      </button>
+    </footer>
+  </ng-container>
+</section>
+
+<!-- ======================================================================= -->
+<!-- One chart -->
+<!-- ======================================================================= -->
+<section *ngIf="mode === 'single'" class="gd-odb gd-odb-single">
+  <header class="gd-odb-intro">
+    <h2>{{(editChart ? 'LNG_PAGE_OUTBREAK_DASHBOARD_EDIT_CHART_TITLE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_TITLE') | translate}}</h2>
+    <p>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_HELP' | translate}}</p>
+  </header>
+
+  <div class="gd-odb-single-layout">
+    <!-- Choices -->
+    <div class="gd-odb-single-form">
+      <!-- 1 - Questionnaire -->
+      <div class="gd-odb-single-step">
+        <span class="gd-odb-step-number">1</span>
+        <mat-form-field appearance="outline">
+          <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_SOURCE' | translate}}</mat-label>
+          <mat-select [ngModel]="singleSourceKey" (ngModelChange)="changeSingleSource($event)">
+            <mat-select-trigger>{{singleSource?.label | translate}}</mat-select-trigger>
+            <mat-option *ngFor="let source of sources" [value]="source.key">
+              <mat-icon>{{sourceIcons[source.key] || 'assignment'}}</mat-icon>
+              {{source.label | translate}}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <!-- 2 - Variable -->
+      <div class="gd-odb-single-step">
+        <span class="gd-odb-step-number">2</span>
+        <div class="gd-odb-variable-field">
+        <mat-form-field *ngIf="(singleSource?.variables.length || 0) > 8" appearance="outline" class="gd-odb-variable-search">
+          <mat-icon matPrefix>search</mat-icon>
+          <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SEARCH' | translate}}</mat-label>
+          <input matInput [(ngModel)]="singleVariableSearch">
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_VARIABLE' | translate}}</mat-label>
+          <mat-select
+            [ngModel]="singleVariableName"
+            [disabled]="!singleSource"
+            (ngModelChange)="changeSingleVariable($event)">
+            <mat-select-trigger>{{singleItem ? (t(singleItem.variable.text) || singleItem.variable.variable) : ''}}</mat-select-trigger>
+            <mat-option *ngIf="!singleVariables.length" disabled>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_NOTHING_FOUND' | translate}}</mat-option>
+            <mat-option *ngFor="let variable of singleVariables" [value]="variable.variable" class="gd-odb-variable-option">
+              <span class="gd-odb-variable-option-text">{{t(variable.text) || variable.variable}}</span>
+              <small>
+                <mat-icon>{{scaleIcons[variable.suggestion.scale]}}</mat-icon>
+                {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ANSWERED' | translate: {answered: variable.answered, total: singleSource.total} }}
+                <ng-container *ngIf="inDashboard(variable)"> · {{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_IN_DASHBOARD' | translate}}</ng-container>
+              </small>
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+        </div>
+      </div>
+
+      <!-- 3 - How to show it -->
+      <div *ngIf="singleItem" class="gd-odb-single-step gd-odb-single-step-options">
+        <span class="gd-odb-step-number">3</span>
+        <ng-container *ngTemplateOutlet="chartOptions; context: {item: singleItem, single: true}"></ng-container>
+      </div>
+    </div>
+
+    <!-- 4 - Preview -->
+    <div class="gd-odb-preview">
+      <div class="gd-odb-preview-label">
+        <span class="gd-odb-step-number">4</span>
+        {{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_PREVIEW' | translate}}
+      </div>
+      <div *ngIf="!singleItem" class="gd-odb-preview-empty">
+        <mat-icon>insights</mat-icon>
+        <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_PREVIEW_EMPTY' | translate}}</span>
+      </div>
+      <div *ngIf="singleItem" class="gd-odb-preview-chart">
+        <app-outbreak-dashboard-chart
+          [chart]="singleItem.chart"
+          [variable]="singleItem.variable"
+          [sourceLabel]="singleItem.source.label"
+          [statistics]="preview"
+          [loading]="previewLoading"
+          [failed]="previewFailed">
+        </app-outbreak-dashboard-chart>
+      </div>
+    </div>
+  </div>
+
+  <footer class="gd-odb-footer">
+    <button type="button" mat-flat-button color="text" (click)="cancel.emit()">
+      {{'LNG_COMMON_BUTTON_CANCEL' | translate}}
+    </button>
+    <span class="gd-odb-spacer"></span>
+    <button type="button" mat-flat-button color="primary" [disabled]="!singleItem" (click)="saveSingle()">
+      <mat-icon>{{editChart ? 'save' : 'add_chart'}}</mat-icon>
+      {{(editChart ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_SAVE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_ADD') | translate}}
+    </button>
+  </footer>
+</section>

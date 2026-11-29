@@ -1,0 +1,230 @@
+<app-basic-page-v2
+  [breadcrumbs]="breadcrumbs"
+  pageTitle="LNG_PAGE_OUTBREAK_DASHBOARD_TITLE">
+
+  <div class="gd-od">
+
+    <!-- No outbreak selected -->
+    <div *ngIf="!loading && !outbreak" class="gd-od-message">
+      <mat-icon>bug_report</mat-icon>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_NO_OUTBREAK' | translate}}</span>
+    </div>
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="gd-od-loading">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+
+    <!-- Failed -->
+    <div *ngIf="!loading && loadFailed" class="gd-od-message gd-od-message-error">
+      <mat-icon>cloud_off</mat-icon>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_LOAD_FAILED' | translate}}</span>
+      <button type="button" mat-flat-button color="primary" (click)="load()">
+        <mat-icon>refresh</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_RETRY' | translate}}
+      </button>
+    </div>
+
+    <ng-container *ngIf="!loading && !loadFailed && outbreak">
+
+      <!-- Header -->
+      <section class="gd-od-hero" [class.gd-od-hero-compact]="charts.length || builderMode">
+        <div class="gd-od-hero-text">
+          <small>{{'LNG_PAGE_OUTBREAK_DASHBOARD_OF_OUTBREAK' | translate}}</small>
+          <h1>{{outbreak.name}}</h1>
+          <div *ngIf="charts.length" class="gd-od-hero-facts">
+            <span><mat-icon>insights</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_CHARTS_COUNT' | translate: {count: charts.length} }}</span>
+            <span *ngFor="let source of headerSources">
+              <mat-icon>{{sourceIcons[source.key] || 'assignment'}}</mat-icon>
+              {{source.label | translate}}: <strong>{{source.total}}</strong>
+            </span>
+            <span *ngIf="updatedAtLabel"><mat-icon>schedule</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_UPDATED_AT' | translate: {date: updatedAtLabel} }}</span>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div *ngIf="charts.length && !builderMode" class="gd-od-hero-actions">
+          <button type="button" mat-flat-button color="text" class="gd-od-filter-button" (click)="showFilters = !showFilters">
+            <mat-icon>filter_alt</mat-icon>
+            {{'LNG_PAGE_OUTBREAK_DASHBOARD_FILTERS' | translate}}
+            <span *ngIf="activeFiltersCount" class="gd-od-badge">{{activeFiltersCount}}</span>
+          </button>
+          <button type="button" mat-flat-button color="text" [matTooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_REFRESH' | translate" (click)="loadStatistics()">
+            <mat-icon>refresh</mat-icon>
+          </button>
+          <button type="button" mat-flat-button color="text" [matTooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_EXPORT_ALL' | translate" (click)="exportAll()">
+            <mat-icon>file_download</mat-icon>
+          </button>
+          <ng-container *ngIf="canModify">
+            <button type="button" mat-flat-button color="secondary" (click)="openBuilder()">
+              <mat-icon>tune</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_EDIT' | translate}}
+            </button>
+            <button type="button" mat-flat-button color="primary" (click)="addChart()">
+              <mat-icon>add_chart</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART' | translate}}
+            </button>
+            <button type="button" mat-icon-button [matMenuTriggerFor]="moreMenu">
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #moreMenu="matMenu" xPosition="before">
+              <button mat-menu-item type="button" class="gd-od-danger" (click)="clearDashboard()">
+                <mat-icon>delete_sweep</mat-icon>
+                <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CLEAR' | translate}}</span>
+              </button>
+            </mat-menu>
+          </ng-container>
+        </div>
+      </section>
+
+      <!-- Builder -->
+      <app-outbreak-dashboard-builder
+        *ngIf="builderMode && variables"
+        [mode]="builderMode"
+        [outbreakId]="outbreak.id"
+        [variables]="variables"
+        [charts]="charts"
+        [editChart]="editChart"
+        [filters]="filters"
+        (apply)="applyBuilder($event)"
+        (cancel)="closeBuilder()">
+      </app-outbreak-dashboard-builder>
+
+      <!-- Empty dashboard -->
+      <section *ngIf="!charts.length && !builderMode" class="gd-od-empty">
+        <div class="gd-od-empty-art" aria-hidden="true">
+          <span class="gd-od-empty-bar" style="--h: 42%; --d: 0s"></span>
+          <span class="gd-od-empty-bar" style="--h: 70%; --d: 0.15s"></span>
+          <span class="gd-od-empty-bar" style="--h: 55%; --d: 0.3s"></span>
+          <span class="gd-od-empty-bar" style="--h: 88%; --d: 0.45s"></span>
+          <span class="gd-od-empty-bar" style="--h: 62%; --d: 0.6s"></span>
+          <span class="gd-od-empty-donut"></span>
+        </div>
+        <h2>{{'LNG_PAGE_OUTBREAK_DASHBOARD_EMPTY_TITLE' | translate}}</h2>
+        <p>{{'LNG_PAGE_OUTBREAK_DASHBOARD_EMPTY_MESSAGE' | translate}}</p>
+
+        <ol class="gd-od-empty-steps">
+          <li><mat-icon>fact_check</mat-icon><span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_EMPTY_STEP_1' | translate}}</span></li>
+          <li><mat-icon>rule</mat-icon><span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_EMPTY_STEP_2' | translate}}</span></li>
+          <li><mat-icon>auto_awesome</mat-icon><span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_EMPTY_STEP_3' | translate}}</span></li>
+        </ol>
+
+        <ng-container *ngIf="hasVariables; else noVariables">
+          <button
+            *ngIf="canModify; else cantModify"
+            type="button"
+            mat-flat-button
+            color="primary"
+            class="gd-od-create"
+            (click)="openBuilder()">
+            <mat-icon>auto_awesome</mat-icon>
+            {{'LNG_PAGE_OUTBREAK_DASHBOARD_CREATE' | translate}}
+          </button>
+          <ng-template #cantModify>
+            <span class="gd-od-empty-note">{{'LNG_PAGE_OUTBREAK_DASHBOARD_EMPTY_NO_RIGHTS' | translate}}</span>
+          </ng-template>
+        </ng-container>
+        <ng-template #noVariables>
+          <span class="gd-od-empty-note">{{'LNG_PAGE_OUTBREAK_DASHBOARD_EMPTY_NO_VARIABLES' | translate}}</span>
+        </ng-template>
+      </section>
+
+      <!-- Filters -->
+      <section *ngIf="charts.length && !builderMode && showFilters" class="gd-od-filters">
+        <div class="gd-od-filters-fields">
+          <app-form-date-v2
+            name="dateFrom"
+            placeholder="LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_FROM"
+            [tooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_PERIOD_HELP' | translate"
+            [(ngModel)]="draftFilters.dateFrom">
+          </app-form-date-v2>
+          <app-form-date-v2
+            name="dateTo"
+            placeholder="LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_TO"
+            [(ngModel)]="draftFilters.dateTo">
+          </app-form-date-v2>
+          <app-form-select-multiple-v2
+            name="classifications"
+            placeholder="LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_CLASSIFICATION"
+            [tooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_CLASSIFICATION_HELP' | translate"
+            [options]="classificationOptions"
+            [(ngModel)]="draftFilters.classifications">
+          </app-form-select-multiple-v2>
+          <app-form-select-location-multiple-v2
+            name="locationIds"
+            placeholder="LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_LOCATION"
+            [useOutbreakLocations]="true"
+            [(ngModel)]="draftFilters.locationIds">
+          </app-form-select-location-multiple-v2>
+        </div>
+        <div class="gd-od-filters-buttons">
+          <button type="button" mat-flat-button color="text" (click)="clearFilters()">
+            {{'LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_CLEAR' | translate}}
+          </button>
+          <button type="button" mat-flat-button color="primary" (click)="applyFilters()">
+            <mat-icon>check</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_APPLY' | translate}}
+          </button>
+        </div>
+      </section>
+
+      <!-- Active filters -->
+      <div *ngIf="charts.length && !builderMode && activeFiltersCount" class="gd-od-active-filters">
+        <span class="gd-od-active-filters-label"><mat-icon>filter_alt</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_FILTERED' | translate}}</span>
+        <span *ngIf="filters.dateFrom || filters.dateTo" class="gd-od-filter-chip">
+          {{'LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_PERIOD' | translate}}: {{periodLabel}}
+          <button type="button" (click)="removeFilter('period')"><mat-icon>close</mat-icon></button>
+        </span>
+        <span *ngIf="filters.classifications?.length" class="gd-od-filter-chip">
+          {{'LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_CLASSIFICATION' | translate}}: {{filters.classifications.length}}
+          <button type="button" (click)="removeFilter('classifications')"><mat-icon>close</mat-icon></button>
+        </span>
+        <span *ngIf="filters.locationIds?.length" class="gd-od-filter-chip">
+          {{'LNG_PAGE_OUTBREAK_DASHBOARD_FILTER_LOCATION' | translate}}: {{filters.locationIds.length}}
+          <button type="button" (click)="removeFilter('locationIds')"><mat-icon>close</mat-icon></button>
+        </span>
+      </div>
+
+      <!-- Charts -->
+      <section *ngIf="charts.length && !builderMode" class="gd-od-grid">
+        <app-outbreak-dashboard-chart
+          *ngFor="let chart of charts; let index = index; let first = first; let last = last; trackBy: trackChart"
+          [chart]="chart"
+          [variable]="variableOf(chart)"
+          [sourceLabel]="sourceOf(chart)?.label || chart.source"
+          [statistics]="stateOf(chart).statistics"
+          [loading]="stateOf(chart).loading"
+          [failed]="stateOf(chart).failed"
+          [index]="index"
+          [canModify]="canModify"
+          [isFirst]="first"
+          [isLast]="last"
+          (edit)="changeChart(chart)"
+          (remove)="removeChart(chart)"
+          (move)="moveChart(index, $event)"
+          (toggleSize)="toggleChartSize(chart)">
+        </app-outbreak-dashboard-chart>
+      </section>
+    </ng-container>
+
+    <!-- Saving -->
+    <div *ngIf="saving && !generating" class="gd-od-saving">
+      <mat-spinner diameter="22"></mat-spinner>
+      {{'LNG_PAGE_OUTBREAK_DASHBOARD_SAVING' | translate}}
+    </div>
+  </div>
+
+  <!-- Generation -->
+  <div *ngIf="generating" class="gd-od-generating">
+    <div class="gd-od-generating-box">
+      <div class="gd-od-generating-art" aria-hidden="true">
+        <span style="--d: 0s"></span>
+        <span style="--d: 0.12s"></span>
+        <span style="--d: 0.24s"></span>
+        <span style="--d: 0.36s"></span>
+        <span style="--d: 0.48s"></span>
+      </div>
+      <h2>{{'LNG_PAGE_OUTBREAK_DASHBOARD_GENERATING' | translate}}</h2>
+      <p>{{'LNG_PAGE_OUTBREAK_DASHBOARD_GENERATING_PROGRESS' | translate: {done: generatingDone, total: generatingTotal} }}</p>
+      <div class="gd-od-generating-progress">
+        <span [style.width.%]="generatingPercent"></span>
+      </div>
+    </div>
+  </div>
+</app-basic-page-v2>

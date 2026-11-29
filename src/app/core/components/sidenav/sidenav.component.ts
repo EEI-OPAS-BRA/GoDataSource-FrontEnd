@@ -15,6 +15,7 @@ import { OutbreakDataService } from '../../services/data/outbreak.data.service';
 import { OutbreakModel } from '../../models/outbreak.model';
 import { Subscription } from 'rxjs/internal/Subscription';
 import { DashboardModel } from '../../models/dashboard.model';
+import { OutbreakDashboardModel } from '../../models/outbreak-dashboard.model';
 import { SystemSettingsDataService } from '../../services/data/system-settings.data.service';
 import { SystemSettingsVersionModel } from '../../models/system-settings-version.model';
 import { IsActiveMatchOptions } from '@angular/router';
@@ -92,6 +93,15 @@ export class SidenavComponent implements OnInit, OnDestroy {
           DashboardModel.canViewDashboard,
           [],
           '/dashboard'
+        ),
+        new NavItem(
+          'outbreak-dashboard',
+          'LNG_LAYOUT_MENU_ITEM_OUTBREAK_DASHBOARD_LABEL',
+          'insights',
+          OutbreakDashboardModel.canView,
+          [],
+          '/outbreak-dashboard',
+          () => this.hasOutbreak.apply(this) // provide context to keep this functionality
         ),
         new NavItem(
           'outbreaks-group',
