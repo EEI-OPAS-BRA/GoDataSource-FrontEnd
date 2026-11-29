@@ -73,6 +73,10 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
 
   // builder: none / whole dashboard / one chart
   builderMode: 'create' | 'single' = null;
+  // variables with the counts of the answers (read only when the builder opens: with many records it takes a while)
+  builderVariables: IOutbreakDashboardVariables;
+  preparingBuilder: boolean = false;
+  private _builderVariablesSubscription: Subscription;
   editChart: IOutbreakDashboardChart;
   saving: boolean = false;
 
@@ -166,6 +170,7 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
     this._destroyed$.complete();
     this._statisticsSubscription?.unsubscribe();
     this._loadSubscription?.unsubscribe();
+    this._builderVariablesSubscription?.unsubscribe();
     if (this._generatingTimer) {
       clearTimeout(this._generatingTimer);
     }
@@ -180,10 +185,11 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
     this.loadFailed = false;
     this._loadSubscription = forkJoin([
       this.outbreakDashboardDataService.getDashboard(this.outbreak.id),
-      this.outbreakDashboardDataService.getVariables(this.outbreak.id)
+      this.outbreakDashboardDataService.getVariables(this.outbreak.id, false)
     ]).subscribe({
       next: ([dashboard, variables]) => {
         this.variables = variables;
+        this.builderVariables = null;
         this.charts = dashboard.charts || [];
         this.updatedAt = dashboard.updatedAt;
         this.loading = false;
@@ -295,27 +301,57 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
    * Open the builder of the whole dashboard
    */
   openBuilder(): void {
-    this.editChart = null;
-    this.builderMode = 'create';
+    this.withBuilderVariables(() => {
+      this.editChart = null;
+      this.builderMode = 'create';
+    });
+  }
+
+  /**
+   * Open the builder once the counts of the answers are loaded
+   */
+  private withBuilderVariables(open: () => void): void {
+    if (this.builderVariables) {
+      open();
+      this.scrollTop();
+      return;
+    }
+    this._builderVariablesSubscription?.unsubscribe();
+    this.preparingBuilder = true;
     this.scrollTop();
+    this._builderVariablesSubscription = this.outbreakDashboardDataService
+      .getVariables(this.outbreak.id)
+      .subscribe({
+        next: (variables) => {
+          this.preparingBuilder = false;
+          this.builderVariables = variables;
+          open();
+        },
+        error: (err) => {
+          this.preparingBuilder = false;
+          this.toastV2Service.error(err);
+        }
+      });
   }
 
   /**
    * Add a chart
    */
   addChart(): void {
-    this.editChart = null;
-    this.builderMode = 'single';
-    this.scrollTop();
+    this.withBuilderVariables(() => {
+      this.editChart = null;
+      this.builderMode = 'single';
+    });
   }
 
   /**
    * Change a chart
    */
   changeChart(chart: IOutbreakDashboardChart): void {
-    this.editChart = chart;
-    this.builderMode = 'single';
-    this.scrollTop();
+    this.withBuilderVariables(() => {
+      this.editChart = chart;
+      this.builderMode = 'single';
+    });
   }
 
   /**

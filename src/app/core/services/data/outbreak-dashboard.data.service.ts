@@ -43,8 +43,16 @@ export class OutbreakDashboardDataService {
   /**
    * Questionnaires & fields of an outbreak that can be shown, with a suggestion for each variable
    */
-  getVariables(outbreakId: string): Observable<IOutbreakDashboardVariables> {
-    return this.http.get(`outbreaks/${outbreakId}/questionnaire-dashboard/variables`) as Observable<IOutbreakDashboardVariables>;
+  getVariables(
+    outbreakId: string,
+    counts: boolean = true
+  ): Observable<IOutbreakDashboardVariables> {
+    // without counts: only the questions & the number of records (fast); the builder needs the counts of the answers
+    return this.http.get(`outbreaks/${outbreakId}/questionnaire-dashboard/variables`, {
+      params: counts ? {} : {
+        counts: 'false'
+      }
+    }) as Observable<IOutbreakDashboardVariables>;
   }
 
   /**

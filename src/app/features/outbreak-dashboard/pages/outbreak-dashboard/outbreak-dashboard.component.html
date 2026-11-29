@@ -74,12 +74,21 @@
         </div>
       </section>
 
+      <!-- Reading the answers before the builder opens -->
+      <section *ngIf="preparingBuilder" class="gd-od-preparing">
+        <mat-spinner diameter="34"></mat-spinner>
+        <div>
+          <strong>{{'LNG_PAGE_OUTBREAK_DASHBOARD_PREPARING_TITLE' | translate}}</strong>
+          <small>{{'LNG_PAGE_OUTBREAK_DASHBOARD_PREPARING_MESSAGE' | translate}}</small>
+        </div>
+      </section>
+
       <!-- Builder -->
       <app-outbreak-dashboard-builder
-        *ngIf="builderMode && variables"
+        *ngIf="builderMode && builderVariables"
         [mode]="builderMode"
         [outbreakId]="outbreak.id"
-        [variables]="variables"
+        [variables]="builderVariables"
         [charts]="charts"
         [editChart]="editChart"
         [filters]="filters"

@@ -487,3 +487,30 @@
     transition: width 0.35s ease;
   }
 }
+
+/* Reading the answers before the builder opens */
+.gd-od-preparing {
+  align-items: center;
+  animation: gd-od-rise 0.3s ease both;
+  background: var(--gd-background);
+  border: 1px solid rgba(var(--gd-primary-rgb), 0.25);
+  border-radius: 1.4rem;
+  display: flex;
+  gap: 1.6rem;
+  padding: 2rem 2.4rem;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  strong {
+    font-size: 1.5rem;
+  }
+
+  small {
+    color: var(--gd-secondary);
+    font-size: 1.3rem;
+  }
+}
