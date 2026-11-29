@@ -111,6 +111,7 @@ export interface IOutbreakDashboardVariable {
 export interface IOutbreakDashboardSource {
   key: string;
   label: string;
+  description?: string;
   allowed: boolean;
   total: number;
   variables: IOutbreakDashboardVariable[];

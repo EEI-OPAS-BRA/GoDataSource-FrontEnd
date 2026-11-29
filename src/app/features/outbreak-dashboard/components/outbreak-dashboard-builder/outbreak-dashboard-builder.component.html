@@ -17,6 +17,10 @@
           {{('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (scale | uppercase)) | translate}}
         </button>
       </div>
+      <small class="gd-odb-scale-help">
+        <mat-icon>info</mat-icon>
+        {{('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (item.chart.scale | uppercase) + '_DESCRIPTION') | translate}}
+      </small>
     </div>
 
     <!-- Chart -->
@@ -191,6 +195,7 @@
         <span class="gd-odb-source-check"><mat-icon>{{chosenSources[source.key] ? 'check_circle' : 'radio_button_unchecked'}}</mat-icon></span>
         <span class="gd-odb-source-icon"><mat-icon>{{sourceIcons[source.key] || 'assignment'}}</mat-icon></span>
         <strong>{{source.label | translate}}</strong>
+        <span class="gd-odb-source-description">{{source.description | translate}}</span>
         <small>
           {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SOURCE_STATS' | translate: {variables: sourceStats(source).variables, answered: sourceStats(source).answered, records: source.total} }}
         </small>
@@ -215,6 +220,12 @@
       <h2>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_REVIEW_TITLE' | translate}}</h2>
       <p>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_REVIEW_HELP' | translate}}</p>
     </header>
+
+    <!-- Suggestions left out to keep the dashboard light -->
+    <div *ngIf="suggestedLeftOut > 0" class="gd-odb-callout gd-odb-callout-info">
+      <mat-icon>auto_awesome</mat-icon>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_LIMIT' | translate: {max: maxSuggested, count: suggestedLeftOut} }}</span>
+    </div>
 
     <!-- Decisions waiting -->
     <div *ngIf="pendingReviewCount > 0" class="gd-odb-callout">
@@ -267,10 +278,9 @@
         <div class="gd-odb-item-row">
           <mat-checkbox color="primary" [(ngModel)]="item.selected"></mat-checkbox>
 
-          <div class="gd-odb-item-text" (click)="item.selected = !item.selected">
+          <div class="gd-odb-item-text" [title]="item.variable.variable" (click)="item.selected = !item.selected">
             <strong>{{t(item.variable.text) || item.variable.variable}}</strong>
             <small>
-              <span class="gd-odb-variable">{{item.variable.variable}}</span>
               <span class="gd-odb-coverage" [class.gd-odb-coverage-low]="source.total && item.variable.answered < source.total * 0.2">
                 <span class="gd-odb-coverage-bar"><span [style.width.%]="source.total ? (item.variable.answered * 100) / source.total : 0"></span></span>
                 {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ANSWERED' | translate: {answered: item.variable.answered, total: source.total} }}
@@ -280,16 +290,22 @@
           </div>
 
           <!-- Summary of the decision -->
-          <button
-            type="button"
-            class="gd-odb-summary"
-            [matTooltip]="item.variable.suggestion.reason ? (item.variable.suggestion.reason | translate) : ''"
-            (click)="item.expanded = !item.expanded">
+          <span class="gd-odb-summary" [matTooltip]="item.variable.suggestion.reason ? (item.variable.suggestion.reason | translate) : ''">
             <mat-icon>{{scaleIcons[item.chart.scale]}}</mat-icon>
             <span>{{('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (item.chart.scale | uppercase)) | translate}}</span>
             <span class="gd-odb-summary-sep">·</span>
             <mat-icon>{{chartIcons[item.chart.chart]}}</mat-icon>
-            <mat-icon class="gd-odb-summary-expand">{{item.expanded ? 'expand_less' : 'expand_more'}}</mat-icon>
+            <span>{{('LNG_PAGE_OUTBREAK_DASHBOARD_CHART_' + (item.chart.chart | uppercase)) | translate}}</span>
+          </span>
+          <button
+            type="button"
+            mat-button
+            color="primary"
+            class="gd-odb-adjust"
+            [class.gd-odb-adjust-open]="item.expanded"
+            (click)="toggleExpanded(item)">
+            <mat-icon>{{item.expanded ? 'expand_less' : 'tune'}}</mat-icon>
+            {{(item.expanded ? 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_CLOSE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ADJUST_AND_PREVIEW') | translate}}
           </button>
 
           <!-- Needs a decision -->
@@ -308,12 +324,22 @@
         <div *ngIf="needsReview(item) && item.variable.suggestion.reason" class="gd-odb-item-reason">
           <mat-icon>lightbulb</mat-icon>
           <span>{{item.variable.suggestion.reason | translate}}</span>
-          <button type="button" mat-button color="primary" (click)="item.expanded = true">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ADJUST' | translate}}</button>
+          <button type="button" mat-button color="primary" (click)="toggleExpanded(item, true)">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ADJUST' | translate}}</button>
         </div>
 
         <!-- Options -->
         <div *ngIf="item.expanded" class="gd-odb-item-options">
           <ng-container *ngTemplateOutlet="chartOptions; context: {item: item, single: false}"></ng-container>
+          <div class="gd-odb-item-preview">
+            <app-outbreak-dashboard-chart
+              [chart]="previewChart(item)"
+              [variable]="item.variable"
+              [sourceLabel]="item.source.label"
+              [statistics]="reviewPreviews[previewKey(item)]?.statistics"
+              [loading]="!!reviewPreviews[previewKey(item)]?.loading"
+              [failed]="!!reviewPreviews[previewKey(item)]?.failed">
+            </app-outbreak-dashboard-chart>
+          </div>
         </div>
       </div>
 

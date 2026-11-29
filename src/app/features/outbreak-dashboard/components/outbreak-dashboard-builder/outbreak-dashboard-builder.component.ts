@@ -77,6 +77,22 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   search: string = '';
   onlySelected: boolean = false;
   onlyReview: boolean = false;
+
+  // suggestions left out so the dashboard isn't too long
+  readonly maxSuggested: number = OutbreakDashboardModel.MAX_SUGGESTED_CHARTS;
+  suggestedLeftOut: number = 0;
+
+  // previews of the review (data per source / variable / kind & the chart as it is being adjusted)
+  reviewPreviews: {
+    [key: string]: {
+      loading: boolean,
+      failed: boolean,
+      statistics?: IOutbreakDashboardStatistics
+    }
+  } = {};
+  private _previewCharts: {
+    [itemKey: string]: IOutbreakDashboardChart
+  } = {};
   // questions without answers are hidden until asked for (per source)
   showUnanswered: {
     [source: string]: boolean
@@ -160,6 +176,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
         this.chosenSources[source.key] = this.charts.some((chart) => chart.source === source.key);
       });
       this.step = 2;
+      this.suggestedLeftOut = 0;
     } else {
       // cases first
       this.sources.forEach((source) => {
@@ -195,6 +212,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
     this.items.forEach((item) => {
       item.selected = keep.indexOf(item.key) > -1;
     });
+    this.suggestedLeftOut = this.items.filter((item) => item.variable.suggestion.selected && this.chosenSources[item.source.key] && !item.selected).length;
   }
 
   /**
@@ -330,6 +348,67 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   }
 
   /**
+   * Open / close the options & preview of a variable
+   */
+  toggleExpanded(item: IBuilderItem, open?: boolean): void {
+    item.expanded = open !== undefined ? open : !item.expanded;
+    if (item.expanded) {
+      this.refreshPreview(false, item);
+    }
+  }
+
+  /**
+   * Key of the data of a preview
+   */
+  previewKey(item: IBuilderItem): string {
+    return `${item.key}|${item.chart.scale}`;
+  }
+
+  /**
+   * Chart of a preview of the review (a copy, so the chart is drawn again when it changes)
+   */
+  previewChart(item: IBuilderItem): IOutbreakDashboardChart {
+    if (!this._previewCharts[item.key]) {
+      this._previewCharts[item.key] = JSON.parse(JSON.stringify(item.chart));
+    }
+    return this._previewCharts[item.key];
+  }
+
+  /**
+   * Update the preview of a variable of the review
+   */
+  private refreshReviewPreview(item: IBuilderItem): void {
+    this._previewCharts[item.key] = JSON.parse(JSON.stringify(item.chart));
+    const key: string = this.previewKey(item);
+    if (this.reviewPreviews[key]) {
+      return;
+    }
+    this.reviewPreviews[key] = {
+      loading: true,
+      failed: false
+    };
+    this.outbreakDashboardDataService
+      .getStatistics(this.outbreakId, item.chart.source, item.chart.variable, item.chart.scale, this.filters || {})
+      .subscribe({
+        next: (statistics) => {
+          this.reviewPreviews[key] = {
+            loading: false,
+            failed: false,
+            statistics
+          };
+          this.changeDetectorRef.markForCheck();
+        },
+        error: () => {
+          this.reviewPreviews[key] = {
+            loading: false,
+            failed: true
+          };
+          this.changeDetectorRef.markForCheck();
+        }
+      });
+  }
+
+  /**
    * Accept the suggestion of a variable as it is
    */
   confirm(item: IBuilderItem): void {
@@ -380,7 +459,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
     if (scale === 'ordinal') {
       item.expanded = true;
     }
-    this.refreshPreview();
+    this.refreshPreview(false, item);
   }
 
   /**
@@ -389,7 +468,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   setChart(item: IBuilderItem, chart: OutbreakDashboardChartType): void {
     item.chart.chart = chart;
     item.reviewed = true;
-    this.refreshPreview(true);
+    this.refreshPreview(true, item);
   }
 
   /**
@@ -416,7 +495,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   dropOrder(item: IBuilderItem, event: CdkDragDrop<string[]>): void {
     moveItemInArray(item.chart.order, event.previousIndex, event.currentIndex);
     item.reviewed = true;
-    this.refreshPreview(true);
+    this.refreshPreview(true, item);
   }
 
   /**
@@ -429,7 +508,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
     }
     moveItemInArray(item.chart.order, index, target);
     item.reviewed = true;
-    this.refreshPreview(true);
+    this.refreshPreview(true, item);
   }
 
   /**
@@ -438,7 +517,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   reverseOrder(item: IBuilderItem): void {
     item.chart.order.reverse();
     item.reviewed = true;
-    this.refreshPreview(true);
+    this.refreshPreview(true, item);
   }
 
   /**
@@ -457,7 +536,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
       item.edgesText = (item.chart.bins.edges || []).join(', ');
     }
     item.reviewed = true;
-    this.refreshPreview(true);
+    this.refreshPreview(true, item);
   }
 
   /**
@@ -469,7 +548,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
       count: count || undefined
     };
     item.reviewed = true;
-    this.refreshPreview(true);
+    this.refreshPreview(true, item);
   }
 
   /**
@@ -482,7 +561,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
       edges: this.parseEdges(text)
     };
     item.reviewed = true;
-    this.refreshPreview(true);
+    this.refreshPreview(true, item);
   }
 
   /**
@@ -524,7 +603,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   setDateGroup(item: IBuilderItem, group: any): void {
     item.chart.dateGroup = group;
     item.reviewed = true;
-    this.refreshPreview(true);
+    this.refreshPreview(true, item);
   }
 
   /**
@@ -635,8 +714,15 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   /**
    * Load the data of the preview (only when the data changes; the look changes right away)
    */
-  refreshPreview(lookOnly: boolean = false): void {
-    if (this.mode !== 'single' || !this.singleItem) {
+  refreshPreview(lookOnly: boolean = false, item?: IBuilderItem): void {
+    // review of the whole dashboard: preview of the variable being adjusted
+    if (this.mode === 'create') {
+      if (item && item.expanded) {
+        this.refreshReviewPreview(item);
+      }
+      return;
+    }
+    if (!this.singleItem) {
       return;
     }
 
