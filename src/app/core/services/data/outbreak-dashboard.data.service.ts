@@ -35,7 +35,8 @@ export class OutbreakDashboardDataService {
     outbreakId: string,
     charts: IOutbreakDashboardChart[]
   ): Observable<IOutbreakDashboard> {
-    return this.http.put(`outbreaks/${outbreakId}/questionnaire-dashboard`, {
+    // post: the dashboard of an outbreak that isn't the active one can be saved too
+    return this.http.post(`outbreaks/${outbreakId}/questionnaire-dashboard`, {
       charts
     }) as Observable<IOutbreakDashboard>;
   }

@@ -205,8 +205,9 @@
   gap: 1rem;
   height: 12rem;
   margin-bottom: 0.8rem;
+  justify-content: center;
   position: relative;
-  width: 26rem;
+  width: 18rem;
 }
 
 .gd-od-empty-bar {
@@ -218,18 +219,6 @@
   transform-origin: bottom;
 }
 
-.gd-od-empty-donut {
-  animation: gd-od-spin 6s linear infinite;
-  border: 1.4rem solid #F2A541;
-  border-left-color: #3B82C4;
-  border-radius: 50%;
-  border-top-color: var(--gd-primary);
-  height: 8.4rem;
-  margin-left: 1.6rem;
-  margin-bottom: 1.4rem;
-  width: 8.4rem;
-}
-
 @keyframes gd-od-bar {
   0%,
   100% {
@@ -238,12 +227,6 @@
 
   50% {
     transform: scaleY(0.55);
-  }
-}
-
-@keyframes gd-od-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 
