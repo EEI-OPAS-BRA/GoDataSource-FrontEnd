@@ -783,6 +783,17 @@ export class OutbreakCreateViewModifyComponent extends CreateViewModifyComponent
                   this.itemData.preventAddressDeletion = value;
                 }
               }
+            }, {
+              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
+              name: 'enablePostalCode',
+              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_ENABLE_POSTAL_CODE',
+              description: () => 'LNG_OUTBREAK_FIELD_LABEL_ENABLE_POSTAL_CODE_DESCRIPTION',
+              value: {
+                get: () => this.itemData.enablePostalCode,
+                set: (value) => {
+                  this.itemData.enablePostalCode = value;
+                }
+              }
             }
           ]
         },
