@@ -1149,7 +1149,7 @@
 
                     <!-- Postal code -->
                     <app-form-input-v2
-                      *ngIf="(input.visibleMandatoryChild?.visible && input.visibleMandatoryChild.visible('postalCode')) || (parentInput && parentInput.visibleMandatoryChild?.visible && parentInput.visibleMandatoryChild.visible('postalCode'))"
+                      *ngIf="!input.hidePostalCode && ((input.visibleMandatoryChild?.visible && input.visibleMandatoryChild.visible('postalCode')) || (parentInput && parentInput.visibleMandatoryChild?.visible && parentInput.visibleMandatoryChild.visible('postalCode')))"
                       [(ngModel)]="input.value.get(parentItemIndex).postalCode"
                       name="postalCode"
                       placeholder="LNG_ADDRESS_FIELD_LABEL_POSTAL_CODE"
@@ -1157,7 +1157,7 @@
                       [viewOnly]="isView"
                       [disabled]="parentInput?.readonly || input.readonly"
                       [required]="isView ? undefined : ((input.visibleMandatoryChild?.mandatory && input.visibleMandatoryChild?.mandatory('postalCode')) || (parentInput && parentInput.visibleMandatoryChild?.mandatory && parentInput.visibleMandatoryChild?.mandatory('postalCode')))"
-                      (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-input-v2>
+                      (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined; addressPostalCodeChanged(input, parentItemIndex, form, parentName)"></app-form-input-v2>
 
                     <!-- Address line 1 -->
                     <app-form-input-v2
