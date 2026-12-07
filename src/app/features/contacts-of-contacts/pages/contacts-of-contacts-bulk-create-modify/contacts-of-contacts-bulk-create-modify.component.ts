@@ -482,10 +482,9 @@ export class ContactsOfContactsBulkCreateModifyComponent extends BulkCreateModif
         field: 'model.mainAddress.postalCode',
         change: (data) => {
           this.setAddressDate(data);
-          this.fillCityFromPostalCode(
+          this.fillAddressFromPostalCode(
             data,
-            this.postalCodeDataService,
-            this.personAndRelatedHelperService.contactOfContact.visibleMandatoryKey
+            this.postalCodeDataService
           );
         }
       }, {
@@ -496,6 +495,50 @@ export class ContactsOfContactsBulkCreateModifyComponent extends BulkCreateModif
           field: 'addresses.addressLine1'
         },
         field: 'model.mainAddress.addressLine1',
+        change: (data) => {
+          this.setAddressDate(data);
+        }
+      }, {
+        type: V2SpreadsheetEditorColumnType.TEXT,
+        label: 'LNG_ADDRESS_FIELD_LABEL_LOGRADOURO',
+        visibleMandatory: {
+          key: this.personAndRelatedHelperService.contactOfContact.visibleMandatoryKey,
+          field: 'addresses.logradouro'
+        },
+        field: 'model.mainAddress.logradouro',
+        change: (data) => {
+          this.setAddressDate(data);
+        }
+      }, {
+        type: V2SpreadsheetEditorColumnType.TEXT,
+        label: 'LNG_ADDRESS_FIELD_LABEL_NUMERO',
+        visibleMandatory: {
+          key: this.personAndRelatedHelperService.contactOfContact.visibleMandatoryKey,
+          field: 'addresses.numero'
+        },
+        field: 'model.mainAddress.numero',
+        change: (data) => {
+          this.setAddressDate(data);
+        }
+      }, {
+        type: V2SpreadsheetEditorColumnType.TEXT,
+        label: 'LNG_ADDRESS_FIELD_LABEL_COMPLEMENTO',
+        visibleMandatory: {
+          key: this.personAndRelatedHelperService.contactOfContact.visibleMandatoryKey,
+          field: 'addresses.complemento'
+        },
+        field: 'model.mainAddress.complemento',
+        change: (data) => {
+          this.setAddressDate(data);
+        }
+      }, {
+        type: V2SpreadsheetEditorColumnType.TEXT,
+        label: 'LNG_ADDRESS_FIELD_LABEL_BAIRRO',
+        visibleMandatory: {
+          key: this.personAndRelatedHelperService.contactOfContact.visibleMandatoryKey,
+          field: 'addresses.bairro'
+        },
+        field: 'model.mainAddress.bairro',
         change: (data) => {
           this.setAddressDate(data);
         }

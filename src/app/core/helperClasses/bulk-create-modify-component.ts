@@ -5,7 +5,7 @@ import { Directive, ViewChild } from '@angular/core';
 import { OutbreakDataService } from '../services/data/outbreak.data.service';
 import { UserModel } from '../models/user.model';
 import { AuthDataService } from '../services/data/auth.data.service';
-import { IV2SpreadsheetEditorColumnValidatorRequired, IV2SpreadsheetEditorEventData, V2SpreadsheetEditorColumn } from '../../shared/components-v2/app-spreadsheet-editor-v2/models/column.model';
+import { IV2SpreadsheetEditorColumnLocation, IV2SpreadsheetEditorColumnValidatorRequired, IV2SpreadsheetEditorEventData, V2SpreadsheetEditorColumn } from '../../shared/components-v2/app-spreadsheet-editor-v2/models/column.model';
 import { CreateViewModifyV2Action } from '../../shared/components-v2/app-create-view-modify-v2/models/action.model';
 import { IV2SpreadsheetEditorEventSave } from '../../shared/components-v2/app-spreadsheet-editor-v2/models/event.model';
 import { ActivatedRoute } from '@angular/router';
@@ -15,7 +15,7 @@ import {
 } from '../../shared/components-v2/app-spreadsheet-editor-v2/app-spreadsheet-editor-v2.component';
 import { V2SpreadsheetEditorColumnToVisibleMandatoryConf } from '../../shared/forms-v2/components/app-form-visible-mandatory-v2/models/visible-mandatory.model';
 import { PersonAndRelatedHelperService } from '../services/helper/person-and-related-helper.service';
-import { PostalCodeDataService } from '../services/data/postal-code.data.service';
+import { PostalCodeDataService, PostalCodeFillStatus } from '../services/data/postal-code.data.service';
 import { AddressModel } from '../models/address.model';
 
 /**
@@ -336,42 +336,47 @@ export abstract class BulkCreateModifyComponent<T, U extends (V2SpreadsheetEdito
   }
 
   /**
-   * Fill in the city of the main address from the postal code typed, when the outbreak allows it
+   * Fill in the main address from the postal code typed
    */
-  protected fillCityFromPostalCode(
+  protected fillAddressFromPostalCode(
     data: IV2SpreadsheetEditorEventData,
-    postalCodeDataService: PostalCodeDataService,
-    visibleMandatoryKey: string
+    postalCodeDataService: PostalCodeDataService
   ): void {
     const address: AddressModel = data.rowData?.model?.mainAddress;
-    const postalCode: string = PostalCodeDataService.normalize(address?.postalCode);
-    if (
-      this.selectedOutbreak?.enablePostalCode === false ||
-      !postalCode ||
-      !this.shouldVisibleMandatoryTableColumnBeVisible(
-        visibleMandatoryKey,
-        'addresses.city'
-      )
-    ) {
+    if (!PostalCodeDataService.normalize(address?.postalCode)) {
       return;
     }
 
-    // a postal code that can't be found or looked up leaves the city as it is
+    // a postal code that can't be found or looked up leaves the address as it is
+    const locationColumn = data.columnsMap['model.mainAddress.locationId']?.columnDefinition as IV2SpreadsheetEditorColumnLocation;
     this._postalCodeLookupSubscriptions.push(
       postalCodeDataService
-        .lookup(postalCode)
+        .fillAddress(
+          address,
+          {
+            visible: (property) => !!data.columnsMap[`model.mainAddress.${property}`],
+            useOutbreakLocations: locationColumn?.useOutbreakLocations !== false
+          }
+        )
         .subscribe({
-          next: (found) => {
-            if (
-              !found?.city ||
-              PostalCodeDataService.normalize(address.postalCode) !== postalCode
-            ) {
+          next: ({ status, location }) => {
+            if (status !== PostalCodeFillStatus.FILLED) {
               return;
             }
 
-            // fill in
-            address.postalCode = found.postalCode;
-            address.city = found.city;
+            // the grid needs the location to display its name
+            if (location) {
+              data.locationsMap[location.id] = {
+                id: location.id,
+                geoLocation: location.geoLocation,
+                label: location.name + (
+                  location.synonyms?.length < 1 ?
+                    '' :
+                    ` ( ${location.synonymsAsString} )`
+                ),
+                name: location.name
+              };
+            }
 
             // update grid
             data.handler.rowValidate(data.rowIndex);
