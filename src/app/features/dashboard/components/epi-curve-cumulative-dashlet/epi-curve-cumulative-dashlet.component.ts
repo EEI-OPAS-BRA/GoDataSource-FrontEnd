@@ -12,11 +12,25 @@ import { RequestQueryBuilder } from '../../../../core/helperClasses/request-quer
 import { ILabelValuePairModel } from '../../../../shared/forms-v2/core/label-value-pair.model';
 import { LocalizationHelper, Moment } from '../../../../core/helperClasses/localization-helper';
 import { EpiCurveHelper } from '../../helperClasses/epi-curve-helper';
+import { ReferenceDataCategory } from '../../../../core/models/reference-data.model';
+import { ReferenceDataDataService } from '../../../../core/services/data/reference-data.data.service';
+import { ReferenceDataHelperService } from '../../../../core/services/helper/reference-data-helper.service';
+import { IBbAreaLineChartSeries } from '../bb-area-line-chart/bb-area-line-chart.component';
 
 /**
  * Date used to build the curve
  */
 type CumulativeDateBase = 'onset' | 'reporting';
+
+/**
+ * Cumulative data of a classification (chart line + summary)
+ */
+interface ICumulativeClassificationSeries extends IBbAreaLineChartSeries {
+  id: string;
+  total: number;
+  lastPeriodNew: number;
+  growthRate: number;
+}
 
 @Component({
   selector: 'app-epi-curve-cumulative-dashlet',
@@ -25,7 +39,7 @@ type CumulativeDateBase = 'onset' | 'reporting';
   styleUrls: ['./epi-curve-cumulative-dashlet.component.scss']
 })
 export class EpiCurveCumulativeDashletComponent implements OnInit, OnDestroy {
-  // color used when the theme color can't be determined
+  // color used when the classification / theme color can't be determined
   private static readonly FALLBACK_PRIMARY_COLOR: string = '#2F7977';
 
   // detect changes
@@ -95,12 +109,11 @@ export class EpiCurveCumulativeDashletComponent implements OnInit, OnDestroy {
   ];
   dateBaseOptions: ILabelValuePairModel[] = [];
 
-  // chart data
+  // chart data (one line per classification)
   categories: string[] = [];
-  values: number[] = [];
-  chartColor: string;
+  series: ICumulativeClassificationSeries[] = [];
 
-  // summary
+  // summary (all classifications)
   total: number = 0;
   lastPeriodNew: number = 0;
   lastPeriodLabel: string = '';
@@ -112,8 +125,17 @@ export class EpiCurveCumulativeDashletComponent implements OnInit, OnDestroy {
   // outbreak
   private _selectedOutbreak: OutbreakModel;
 
+  // classifications of the outbreak (same order as reference data) => translation & color
+  private _mapCaseClassifications: {
+    [classificationId: string]: {
+      label: string,
+      color: string
+    }
+  } = {};
+
   // subscribers
   private _outbreakSubscriber: Subscription;
+  private _refDataSubscriber: Subscription;
   private _dataSubscriber: Subscription;
 
   // refresh data (debounced)
@@ -143,6 +165,8 @@ export class EpiCurveCumulativeDashletComponent implements OnInit, OnDestroy {
   constructor(
     private caseDataService: CaseDataService,
     private outbreakDataService: OutbreakDataService,
+    private referenceDataDataService: ReferenceDataDataService,
+    private referenceDataHelperService: ReferenceDataHelperService,
     private i18nService: I18nService
   ) {}
 
@@ -150,9 +174,6 @@ export class EpiCurveCumulativeDashletComponent implements OnInit, OnDestroy {
    * Component initialized
    */
   ngOnInit(): void {
-    // color
-    this.chartColor = this.getPrimaryColor();
-
     // date base options
     this.dateBaseOptions = [
       {
@@ -171,8 +192,41 @@ export class EpiCurveCumulativeDashletComponent implements OnInit, OnDestroy {
     this._outbreakSubscriber = this.outbreakDataService
       .getSelectedOutbreakSubject()
       .subscribe((selectedOutbreak: OutbreakModel) => {
+        // stop previous ref data request
+        this.stopRefDataSubscriber();
+
+        // nothing to do
         this._selectedOutbreak = selectedOutbreak;
-        this.refreshDataCaller.call();
+        if (!selectedOutbreak?.id) {
+          return;
+        }
+
+        // retrieve case classifications (translation & color)
+        this.displayLoading = true;
+        this._refDataSubscriber = this.referenceDataDataService
+          .getReferenceDataByCategory(ReferenceDataCategory.LNG_REFERENCE_DATA_CATEGORY_CASE_CLASSIFICATION)
+          .subscribe((caseClassification) => {
+            // reset
+            this._refDataSubscriber = null;
+
+            // outbreak specific entries
+            const entries = this.referenceDataHelperService.filterPerOutbreak(
+              this._selectedOutbreak,
+              caseClassification.entries
+            );
+
+            // map classifications
+            this._mapCaseClassifications = {};
+            _.forEach(entries, (entry) => {
+              this._mapCaseClassifications[entry.value] = {
+                label: this.i18nService.instant(entry.value),
+                color: entry.colorCode
+              };
+            });
+
+            // refresh data
+            this.refreshDataCaller.call();
+          });
       });
   }
 
@@ -184,10 +238,21 @@ export class EpiCurveCumulativeDashletComponent implements OnInit, OnDestroy {
       this._outbreakSubscriber.unsubscribe();
       this._outbreakSubscriber = null;
     }
+    this.stopRefDataSubscriber();
     this.stopDataSubscriber();
     if (this.refreshDataCaller) {
       this.refreshDataCaller.unsubscribe();
       this.refreshDataCaller = null;
+    }
+  }
+
+  /**
+   * Stop ref data request
+   */
+  private stopRefDataSubscriber(): void {
+    if (this._refDataSubscriber) {
+      this._refDataSubscriber.unsubscribe();
+      this._refDataSubscriber = null;
     }
   }
 
@@ -205,8 +270,11 @@ export class EpiCurveCumulativeDashletComponent implements OnInit, OnDestroy {
    * Retrieve data
    */
   private refreshData(): void {
-    // nothing to do
-    if (!this._selectedOutbreak?.id) {
+    // nothing to do (outbreak / classifications not loaded yet)
+    if (
+      !this._selectedOutbreak?.id ||
+      _.isEmpty(this._mapCaseClassifications)
+    ) {
       return;
     }
 
@@ -305,18 +373,21 @@ export class EpiCurveCumulativeDashletComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Build cumulative curve and summary
+   * Build cumulative curves (one per classification) and summary
    */
   private processResults(results: MetricCasesCountStratified[]): void {
     const weekPrefix: string = this.i18nService.instant('LNG_PAGE_DASHBOARD_EPI_CURVE_TABS_WEEK_SHORT_LABEL');
+    const classificationIds: string[] = Object.keys(this._mapCaseClassifications)
+      .filter((id) => id !== Constants.CASE_CLASSIFICATION.NOT_A_CASE);
     const categories: string[] = [];
-    const values: number[] = [];
-    let cumulative: number = 0;
-    let lastPeriodNew: number = 0;
+    const cumulativeValues: { [classificationId: string]: number[] } = {};
+    const running: { [classificationId: string]: number } = {};
+    const lastPeriod: { [classificationId: string]: number } = {};
     let lastPeriodLabel: string = '';
 
     // go through periods
     (results || []).forEach((metric) => {
+      // x axis label
       const label: string = EpiCurveHelper.getPeriodLabel(
         metric.start,
         this.viewType,
@@ -324,24 +395,63 @@ export class EpiCurveCumulativeDashletComponent implements OnInit, OnDestroy {
         weekPrefix,
         !this.filterYear
       );
-      const periodTotal: number = metric.total || 0;
-      cumulative += periodTotal;
       categories.push(label);
-      values.push(cumulative);
-      lastPeriodNew = periodTotal;
       lastPeriodLabel = label;
+
+      // cumulative per classification
+      classificationIds.forEach((classificationId) => {
+        const periodValue: number = metric.classification?.[classificationId] || 0;
+        running[classificationId] = (running[classificationId] || 0) + periodValue;
+        if (!cumulativeValues[classificationId]) {
+          cumulativeValues[classificationId] = [];
+        }
+        cumulativeValues[classificationId].push(running[classificationId]);
+        lastPeriod[classificationId] = periodValue;
+      });
+    });
+
+    // series => only classifications with cases (reference data order)
+    const series: ICumulativeClassificationSeries[] = [];
+    let total: number = 0;
+    let lastPeriodNew: number = 0;
+    classificationIds.forEach((classificationId) => {
+      const classificationTotal: number = running[classificationId] || 0;
+      if (classificationTotal < 1) {
+        return;
+      }
+
+      const classificationLastPeriod: number = lastPeriod[classificationId] || 0;
+      series.push({
+        id: classificationId,
+        label: this._mapCaseClassifications[classificationId].label,
+        color: this._mapCaseClassifications[classificationId].color || this.getPrimaryColor(),
+        values: cumulativeValues[classificationId],
+        total: classificationTotal,
+        lastPeriodNew: classificationLastPeriod,
+        growthRate: this.getGrowthRate(classificationTotal, classificationLastPeriod)
+      });
+
+      total += classificationTotal;
+      lastPeriodNew += classificationLastPeriod;
     });
 
     // chart
     this.categories = categories;
-    this.values = values;
+    this.series = series;
 
-    // summary
-    this.total = cumulative;
+    // summary (all classifications)
+    this.total = total;
     this.lastPeriodNew = lastPeriodNew;
     this.lastPeriodLabel = lastPeriodLabel;
-    const previousTotal: number = cumulative - lastPeriodNew;
-    this.growthRate = previousTotal > 0 ?
+    this.growthRate = this.getGrowthRate(total, lastPeriodNew);
+  }
+
+  /**
+   * Growth of the last period compared with the cumulative total before it (%)
+   */
+  private getGrowthRate(total: number, lastPeriodNew: number): number {
+    const previousTotal: number = total - lastPeriodNew;
+    return previousTotal > 0 ?
       (lastPeriodNew / previousTotal) * 100 :
       null;
   }

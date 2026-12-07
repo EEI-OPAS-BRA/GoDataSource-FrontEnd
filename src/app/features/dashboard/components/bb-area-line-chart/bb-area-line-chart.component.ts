@@ -1,7 +1,16 @@
 import { Component, Input, OnChanges, OnDestroy, ViewEncapsulation } from '@angular/core';
 import { v4 as uuid } from 'uuid';
-import { area, bb } from 'billboard.js';
+import { bb, line } from 'billboard.js';
 import { Chart } from 'billboard.js/types/chart';
+
+/**
+ * Chart series (one line per series)
+ */
+export interface IBbAreaLineChartSeries {
+  label: string;
+  values: number[];
+  color?: string;
+}
 
 @Component({
   selector: 'app-bb-area-line-chart',
@@ -15,9 +24,7 @@ export class BbAreaLineChartComponent implements OnChanges, OnDestroy {
 
   // data
   @Input() categories: string[] = [];
-  @Input() values: number[] = [];
-  @Input() seriesLabel: string = '';
-  @Input() color: string;
+  @Input() series: IBbAreaLineChartSeries[] = [];
 
   // axis labels
   @Input() xLabel: string = '';
@@ -74,21 +81,26 @@ export class BbAreaLineChartComponent implements OnChanges, OnDestroy {
     // destroy before re-init
     this.destroyChart();
 
+    // columns & colors (one line per series)
+    const columns: any[] = [];
+    const colors: { [label: string]: string } = {};
+    (this.series || []).forEach((item) => {
+      columns.push([item.label, ...(item.values || [])]);
+      if (item.color) {
+        colors[item.label] = item.color;
+      }
+    });
+
     // render
-    const seriesLabel: string = this.seriesLabel || 'value';
     this._chart = bb.generate({
       bindto: `#${this.chartId}`,
       transition: {
         duration: 0
       },
       data: {
-        columns: [
-          [seriesLabel, ...(this.values || [])]
-        ],
-        type: area(),
-        colors: this.color ?
-          { [seriesLabel]: this.color } :
-          undefined
+        columns,
+        type: line(),
+        colors
       },
       point: {
         r: 3
@@ -128,7 +140,11 @@ export class BbAreaLineChartComponent implements OnChanges, OnDestroy {
         }
       },
       legend: {
-        show: false
+        show: columns.length > 0,
+        item: {
+          // same behaviour as the other epi curves (no hide on click)
+          onclick: () => false
+        }
       },
       padding: {
         right: 30,
