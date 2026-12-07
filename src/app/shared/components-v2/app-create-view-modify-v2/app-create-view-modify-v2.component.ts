@@ -54,7 +54,7 @@ import {
 } from '../app-side-dialog-v2/models/side-dialog-config.model';
 import { determineIfSmallScreenMode } from '../../../core/methods/small-screen-mode';
 import { I18nService } from '../../../core/services/helper/i18n.service';
-import { PostalCodeDataService } from '../../../core/services/data/postal-code.data.service';
+import { PostalCodeDataService, PostalCodeFillStatus } from '../../../core/services/data/postal-code.data.service';
 
 /**
  * Component
@@ -784,13 +784,14 @@ export class AppCreateViewModifyV2Component implements OnInit, OnDestroy {
   }
 
   /**
-   * Fill in street, neighborhood & city from the postal code typed
+   * Fill in the address from the postal code typed
    */
   addressPostalCodeChanged(
     input: ICreateViewModifyV2TabInputAddress,
-    parentItemIndex: number,
     form: NgForm,
-    parentName: string
+    parentInput?: ICreateViewModifyV2TabInputList,
+    parentName?: string,
+    parentItemIndex?: number
   ): void {
     const address: AddressModel = input.value.get(parentItemIndex);
     const postalCode: string = PostalCodeDataService.normalize(address?.postalCode);
@@ -804,47 +805,47 @@ export class AppCreateViewModifyV2Component implements OnInit, OnDestroy {
 
     // look up
     this._postalCodeLookedUp.set(address, postalCode);
-    const subscription: Subscription = this.postalCodeDataService
-      .lookup(postalCode)
-      .subscribe({
-        next: (found) => {
-          // typed another postal code meanwhile ?
-          if (PostalCodeDataService.normalize(address.postalCode) !== postalCode) {
-            return;
+    this._postalCodeLookupSubscriptions.push(
+      this.postalCodeDataService
+        .fillAddress(
+          address,
+          {
+            visible: (property) => !!(
+              input.visibleMandatoryChild?.visible(property) ||
+              parentInput?.visibleMandatoryChild?.visible(property)
+            ),
+            useOutbreakLocations: input.useOutbreakLocations !== false
           }
+        )
+        .subscribe({
+          next: ({ status }) => {
+            switch (status) {
+              case PostalCodeFillStatus.NOT_FOUND:
+                this.toastV2Service.notice('LNG_ADDRESS_LABEL_POSTAL_CODE_NOT_FOUND');
+                break;
+              case PostalCodeFillStatus.FILLED:
+                // send the filled in fields on save
+                if (parentName) {
+                  this.markArrayItemsAsDirty(
+                    form,
+                    parentName
+                  );
+                }
 
-          // not found ?
-          if (!found) {
-            this.toastV2Service.notice('LNG_ADDRESS_LABEL_POSTAL_CODE_NOT_FOUND');
-            return;
+                // update ui
+                this.changeDetectorRef.detectChanges();
+                break;
+            }
+          },
+          error: () => {
+            // allow a new lookup of the same postal code
+            this._postalCodeLookedUp.delete(address);
+            if (PostalCodeDataService.normalize(address.postalCode) === postalCode) {
+              this.toastV2Service.notice('LNG_ADDRESS_LABEL_POSTAL_CODE_LOOKUP_FAILED');
+            }
           }
-
-          // postal codes that cover a whole city don't have street & neighborhood
-          address.postalCode = found.postalCode;
-          address.logradouro = found.street || address.logradouro;
-          address.bairro = found.neighborhood || address.bairro;
-          address.city = found.city || address.city;
-
-          // send the filled in fields on save
-          if (parentName) {
-            this.markArrayItemsAsDirty(
-              form,
-              parentName
-            );
-          }
-
-          // update ui
-          this.changeDetectorRef.detectChanges();
-        },
-        error: () => {
-          // allow a new lookup of the same postal code
-          this._postalCodeLookedUp.delete(address);
-          if (PostalCodeDataService.normalize(address.postalCode) === postalCode) {
-            this.toastV2Service.notice('LNG_ADDRESS_LABEL_POSTAL_CODE_LOOKUP_FAILED');
-          }
-        }
-      });
-    this._postalCodeLookupSubscriptions.push(subscription);
+        })
+    );
   }
 
   /**

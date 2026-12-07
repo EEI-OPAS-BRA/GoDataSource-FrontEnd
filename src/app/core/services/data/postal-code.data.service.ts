@@ -1,7 +1,13 @@
 import { Injectable } from '@angular/core';
 import { HttpBackend, HttpClient } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
-import { catchError, map, shareReplay, timeout } from 'rxjs/operators';
+import { Observable, of, throwError } from 'rxjs';
+import { catchError, finalize, map, share, shareReplay, switchMap, timeout } from 'rxjs/operators';
+import { LocationDataService } from './location.data.service';
+import { OutbreakDataService } from './outbreak.data.service';
+import { RequestQueryBuilder } from '../../helperClasses/request-query-builder';
+import { HierarchicalLocationModel } from '../../models/hierarchical-location.model';
+import { LocationModel } from '../../models/location.model';
+import { AddressModel } from '../../models/address.model';
 
 /**
  * Address found for a Brazilian postal code (CEP)
@@ -11,6 +17,19 @@ export interface IPostalCodeAddress {
   street: string;
   neighborhood: string;
   city: string;
+  state: string;
+  stateCode: string;
+}
+
+/**
+ * What happened when filling in an address from its postal code
+ */
+export enum PostalCodeFillStatus {
+  FILLED,
+  NOT_FOUND,
+
+  // the postal code was changed before the answer arrived
+  OUTDATED
 }
 
 /**
@@ -21,6 +40,8 @@ interface IViaCepResponse {
   logradouro?: string;
   bairro?: string;
   localidade?: string;
+  estado?: string;
+  uf?: string;
   erro?: boolean | string;
 }
 
@@ -37,6 +58,14 @@ export class PostalCodeDataService {
     [postalCode: string]: Observable<IPostalCodeAddress | null>
   } = {};
 
+  // location searches still running, rows filled at the same time share them
+  private readonly locationSearches: {
+    [key: string]: Observable<LocationModel | undefined>
+  } = {};
+
+  // locations filled in from a postal code, the ones chosen by the user are never replaced
+  private readonly filledLocations: WeakMap<AddressModel, string> = new WeakMap<AddressModel, string>();
+
   /**
    * Digits of a complete Brazilian postal code (99999-999, 99.999-999 or 99999999), otherwise undefined
    */
@@ -50,9 +79,38 @@ export class PostalCodeDataService {
   }
 
   /**
+   * Text used to compare location names
+   */
+  private static comparable(value: string): string {
+    return (value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase();
+  }
+
+  /**
+   * Check if a location has one of the names
+   */
+  private static hasName(
+    location: LocationModel,
+    names: string[]
+  ): boolean {
+    const comparableNames: string[] = names
+      .filter((name) => !!name)
+      .map((name) => PostalCodeDataService.comparable(name));
+    return [location.name, ...(location.synonyms || [])]
+      .some((name) => comparableNames.includes(PostalCodeDataService.comparable(name)));
+  }
+
+  /**
    * Constructor
    */
-  constructor(httpBackend: HttpBackend) {
+  constructor(
+    httpBackend: HttpBackend,
+    private locationDataService: LocationDataService,
+    private outbreakDataService: OutbreakDataService
+  ) {
     this.http = new HttpClient(httpBackend);
   }
 
@@ -79,7 +137,9 @@ export class PostalCodeDataService {
               postalCode: data.cep || postalCode,
               street: data.logradouro || '',
               neighborhood: data.bairro || '',
-              city: data.localidade || ''
+              city: data.localidade || '',
+              state: data.estado || '',
+              stateCode: data.uf || ''
             };
           }),
           catchError((err) => {
@@ -92,5 +152,144 @@ export class PostalCodeDataService {
     }
 
     return this.lookups[postalCode];
+  }
+
+  /**
+   * Fill in the visible fields of an address from its (complete) postal code
+   */
+  fillAddress(
+    address: AddressModel,
+    config: {
+      visible: (property: string) => boolean,
+      useOutbreakLocations: boolean
+    }
+  ): Observable<{
+      status: PostalCodeFillStatus,
+      location?: LocationModel
+    }> {
+    const postalCode: string = PostalCodeDataService.normalize(address.postalCode);
+    return this.lookup(postalCode)
+      .pipe(
+        switchMap((found) => (
+          found && config.visible('locationId') ?
+            this.findLocation(found, config.useOutbreakLocations) :
+            of(undefined)
+        ).pipe(map((location: LocationModel) => ({ found, location })))),
+        map(({ found, location }) => {
+          if (PostalCodeDataService.normalize(address.postalCode) !== postalCode) {
+            return { status: PostalCodeFillStatus.OUTDATED };
+          }
+          if (!found) {
+            return { status: PostalCodeFillStatus.NOT_FOUND };
+          }
+
+          // postal codes that cover a whole city don't have street & neighborhood
+          address.postalCode = found.postalCode;
+          if (found.street && config.visible('logradouro')) {
+            address.logradouro = found.street;
+          }
+          if (found.neighborhood && config.visible('bairro')) {
+            address.bairro = found.neighborhood;
+          }
+          if (found.city && config.visible('city')) {
+            address.city = found.city;
+          }
+
+          // location
+          if (
+            config.visible('locationId') && (
+              !address.locationId ||
+              address.locationId === this.filledLocations.get(address)
+            )
+          ) {
+            address.locationId = location?.id;
+            this.filledLocations.set(address, location?.id);
+          }
+
+          return {
+            status: PostalCodeFillStatus.FILLED,
+            location
+          };
+        })
+      );
+  }
+
+  /**
+   * Location of the city, only when exactly one selectable location has its name under its state
+   */
+  private findLocation(
+    found: IPostalCodeAddress,
+    useOutbreakLocations: boolean
+  ): Observable<LocationModel | undefined> {
+    if (!found.city) {
+      return of(undefined);
+    }
+
+    // already searching ?
+    const outbreakId: string = useOutbreakLocations ?
+      this.outbreakDataService.getSelectedOutbreakSubject().value?.id :
+      undefined;
+    const key: string = [outbreakId, found.stateCode, found.city].join('|');
+    if (this.locationSearches[key]) {
+      return this.locationSearches[key];
+    }
+
+    // same search as the location dropdown, so locations that the user can't select aren't matched
+    const qb: RequestQueryBuilder = new RequestQueryBuilder();
+    qb.fields(
+      'id',
+      'name',
+      'synonyms',
+      'parentLocationId',
+      'active',
+      'disabled',
+      'geoLocation'
+    );
+    qb.filter
+      .byTextMultipleProperties(['name', 'synonyms'], found.city)
+      .flag(
+        'includeChildren',
+        true
+      );
+    const locations$: Observable<HierarchicalLocationModel[]> = outbreakId ?
+      this.outbreakDataService.getOutbreakLocationsHierarchicalList(outbreakId, qb) :
+      this.locationDataService.getLocationsHierarchicalList(qb);
+    this.locationSearches[key] = locations$
+      .pipe(
+        map((hierarchy) => {
+          const matches: LocationModel[] = [];
+          const search = (
+            items: HierarchicalLocationModel[],
+            insideState: boolean
+          ) => {
+            items.forEach((item) => {
+              if (
+                insideState &&
+                item.location.active &&
+                !item.location.disabled &&
+                PostalCodeDataService.hasName(item.location, [found.city])
+              ) {
+                matches.push(item.location);
+              }
+              search(
+                item.children,
+                insideState || PostalCodeDataService.hasName(item.location, [found.state, found.stateCode])
+              );
+            });
+          };
+          search(hierarchy, false);
+          return matches.length === 1 ?
+            matches[0] :
+            undefined;
+        }),
+
+        // the other fields are still filled in
+        catchError(() => of(undefined)),
+        finalize(() => {
+          delete this.locationSearches[key];
+        }),
+        share()
+      );
+    return this.locationSearches[key];
   }
 }

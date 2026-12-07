@@ -575,7 +575,7 @@ export interface ICreateViewModifyV2TabInputAddress extends ICreateViewModifyV2T
   useOutbreakLocations?: boolean; // restrict the location dropdown to the outbreak/team locations (default true)
   optionalMandatoryChildFields?: string[]; // child fields (e.g. typeId, locationId) forced to be NOT mandatory regardless of outbreak visible/mandatory config
   hidePostalCode?: boolean; // the outbreak hides the postal code
-  postalCodeLookup?: boolean; // fill in street, neighborhood & city from the postal code typed
+  postalCodeLookup?: boolean; // fill in the address from the postal code typed
   validators?: {
     required?: () => boolean
   };

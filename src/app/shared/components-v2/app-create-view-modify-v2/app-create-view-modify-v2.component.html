@@ -1157,7 +1157,7 @@
                       [viewOnly]="isView"
                       [disabled]="parentInput?.readonly || input.readonly"
                       [required]="isView ? undefined : ((input.visibleMandatoryChild?.mandatory && input.visibleMandatoryChild?.mandatory('postalCode')) || (parentInput && parentInput.visibleMandatoryChild?.mandatory && parentInput.visibleMandatoryChild?.mandatory('postalCode')))"
-                      (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined; addressPostalCodeChanged(input, parentItemIndex, form, parentName)"></app-form-input-v2>
+                      (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined; addressPostalCodeChanged(input, form, parentInput, parentName, parentItemIndex)"></app-form-input-v2>
 
                     <!-- Address line 1 -->
                     <app-form-input-v2
