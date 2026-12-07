@@ -593,6 +593,30 @@ export class OutbreakCreateViewModifyComponent extends CreateViewModifyComponent
                 })
               }
             }, {
+              type: CreateViewModifyV2TabInputType.SELECT_SINGLE,
+              name: 'reportingGeographicalLevelId',
+              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_LOCATION_GEOGRAPHICAL_LEVEL',
+              description: () => 'LNG_OUTBREAK_FIELD_LABEL_LOCATION_GEOGRAPHICAL_LEVEL_DESCRIPTION',
+              options: (this.activatedRoute.snapshot.data.geographicalLevel as IResolverV2ResponseModel<ReferenceDataEntryModel>).options,
+              value: {
+                get: () => this.itemData.reportingGeographicalLevelId,
+                set: (value) => {
+                  this.itemData.reportingGeographicalLevelId = value;
+                }
+              },
+              validators: {
+                required: () => true
+              }
+            }
+          ]
+        },
+
+        // Geographic restriction
+        {
+          type: CreateViewModifyV2TabInputType.SECTION,
+          label: 'LNG_OUTBREAK_FIELD_LABEL_GEOGRAPHIC_RESTRICTION',
+          inputs: [
+            {
               type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
               name: 'applyGeographicRestrictions',
               placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_APPLY_GEOGRAPHIC_RESTRICTIONS',
@@ -657,44 +681,16 @@ export class OutbreakCreateViewModifyComponent extends CreateViewModifyComponent
                 }
               },
               visible: () => !!this.itemData.applyGeographicRestrictions
-            }, {
-              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
-              name: 'allowCaseNotifyTeam',
-              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CASE_NOTIFY_TEAM',
-              description: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CASE_NOTIFY_TEAM_DESCRIPTION',
-              value: {
-                get: () => this.itemData.allowCaseNotifyTeam,
-                set: (value) => {
-                  this.itemData.allowCaseNotifyTeam = value;
-                }
-              }
-            }, {
-              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
-              name: 'allowContactNotifyTeam',
-              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CONTACT_NOTIFY_TEAM',
-              description: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CONTACT_NOTIFY_TEAM_DESCRIPTION',
-              value: {
-                get: () => this.itemData.allowContactNotifyTeam,
-                set: (value) => {
-                  this.itemData.allowContactNotifyTeam = value;
-                }
-              }
-            }, {
-              type: CreateViewModifyV2TabInputType.SELECT_SINGLE,
-              name: 'reportingGeographicalLevelId',
-              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_LOCATION_GEOGRAPHICAL_LEVEL',
-              description: () => 'LNG_OUTBREAK_FIELD_LABEL_LOCATION_GEOGRAPHICAL_LEVEL_DESCRIPTION',
-              options: (this.activatedRoute.snapshot.data.geographicalLevel as IResolverV2ResponseModel<ReferenceDataEntryModel>).options,
-              value: {
-                get: () => this.itemData.reportingGeographicalLevelId,
-                set: (value) => {
-                  this.itemData.reportingGeographicalLevelId = value;
-                }
-              },
-              validators: {
-                required: () => true
-              }
-            }, {
+            }
+          ]
+        },
+
+        // Contacts
+        {
+          type: CreateViewModifyV2TabInputType.SECTION,
+          label: 'LNG_OUTBREAK_FIELD_LABEL_CONTACTS',
+          inputs: [
+            {
               type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
               name: 'isContactLabResultsActive',
               placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_IS_CONTACT_LAB_RESULTS_ACTIVE',
@@ -727,41 +723,16 @@ export class OutbreakCreateViewModifyComponent extends CreateViewModifyComponent
                   this.itemData.checkLastContactDateAgainstDateOnSet = value;
                 }
               }
-            }, {
-              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
-              name: 'disableModifyingLegacyQuestionnaire',
-              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_DISABLE_MODIFYING_LEGACY_QUESTIONNAIRE',
-              description: () => 'LNG_OUTBREAK_FIELD_LABEL_DISABLE_MODIFYING_LEGACY_QUESTIONNAIRE_DESCRIPTION',
-              value: {
-                get: () => this.itemData.disableModifyingLegacyQuestionnaire,
-                set: (value) => {
-                  this.itemData.disableModifyingLegacyQuestionnaire = value;
-                }
-              }
-            },
+            }
+          ]
+        },
+
+        // Addresses
+        {
+          type: CreateViewModifyV2TabInputType.SECTION,
+          label: 'LNG_OUTBREAK_FIELD_LABEL_ADDRESSES',
+          inputs: [
             {
-              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
-              name: 'allowCasesFollowUp',
-              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CASES_FOLLOW_UP',
-              description: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CASES_FOLLOW_UP_DESCRIPTION',
-              value: {
-                get: () => this.itemData.allowCasesFollowUp,
-                set: (value) => {
-                  this.itemData.allowCasesFollowUp = value;
-                }
-              }
-            }, {
-              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
-              name: 'allowQuestionnaireInBulkModify',
-              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_QUESTIONNAIRE_IN_BULK_MODIFY',
-              description: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_QUESTIONNAIRE_IN_BULK_MODIFY_DESCRIPTION',
-              value: {
-                get: () => this.itemData.allowQuestionnaireInBulkModify,
-                set: (value) => {
-                  this.itemData.allowQuestionnaireInBulkModify = value;
-                }
-              }
-            }, {
               type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
               name: 'optionalCaseContactAddressFields',
               placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_OPTIONAL_CASE_CONTACT_ADDRESS_FIELDS',
@@ -792,6 +763,68 @@ export class OutbreakCreateViewModifyComponent extends CreateViewModifyComponent
                 get: () => this.itemData.enablePostalCode,
                 set: (value) => {
                   this.itemData.enablePostalCode = value;
+                }
+              }
+            }
+          ]
+        },
+
+        // Questionnaires
+        {
+          type: CreateViewModifyV2TabInputType.SECTION,
+          label: 'LNG_OUTBREAK_FIELD_LABEL_QUESTIONNAIRES',
+          inputs: [
+            {
+              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
+              name: 'disableModifyingLegacyQuestionnaire',
+              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_DISABLE_MODIFYING_LEGACY_QUESTIONNAIRE',
+              description: () => 'LNG_OUTBREAK_FIELD_LABEL_DISABLE_MODIFYING_LEGACY_QUESTIONNAIRE_DESCRIPTION',
+              value: {
+                get: () => this.itemData.disableModifyingLegacyQuestionnaire,
+                set: (value) => {
+                  this.itemData.disableModifyingLegacyQuestionnaire = value;
+                }
+              }
+            }, {
+              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
+              name: 'allowQuestionnaireInBulkModify',
+              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_QUESTIONNAIRE_IN_BULK_MODIFY',
+              description: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_QUESTIONNAIRE_IN_BULK_MODIFY_DESCRIPTION',
+              value: {
+                get: () => this.itemData.allowQuestionnaireInBulkModify,
+                set: (value) => {
+                  this.itemData.allowQuestionnaireInBulkModify = value;
+                }
+              }
+            }
+          ]
+        },
+
+        // Team notification
+        {
+          type: CreateViewModifyV2TabInputType.SECTION,
+          label: 'LNG_OUTBREAK_FIELD_LABEL_TEAM_NOTIFICATION',
+          inputs: [
+            {
+              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
+              name: 'allowCaseNotifyTeam',
+              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CASE_NOTIFY_TEAM',
+              description: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CASE_NOTIFY_TEAM_DESCRIPTION',
+              value: {
+                get: () => this.itemData.allowCaseNotifyTeam,
+                set: (value) => {
+                  this.itemData.allowCaseNotifyTeam = value;
+                }
+              }
+            }, {
+              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
+              name: 'allowContactNotifyTeam',
+              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CONTACT_NOTIFY_TEAM',
+              description: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CONTACT_NOTIFY_TEAM_DESCRIPTION',
+              value: {
+                get: () => this.itemData.allowContactNotifyTeam,
+                set: (value) => {
+                  this.itemData.allowContactNotifyTeam = value;
                 }
               }
             }
@@ -917,6 +950,17 @@ export class OutbreakCreateViewModifyComponent extends CreateViewModifyComponent
           label: 'LNG_OUTBREAK_FIELD_LABEL_FOLLOW_UP_CASES',
           inputs: [
             {
+              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
+              name: 'allowCasesFollowUp',
+              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CASES_FOLLOW_UP',
+              description: () => 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CASES_FOLLOW_UP_DESCRIPTION',
+              value: {
+                get: () => this.itemData.allowCasesFollowUp,
+                set: (value) => {
+                  this.itemData.allowCasesFollowUp = value;
+                }
+              }
+            }, {
               type: CreateViewModifyV2TabInputType.SELECT_SINGLE,
               name: 'generateFollowUpsTeamAssignmentAlgorithmCases',
               placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_FOLLOWUP_GENERATION_TEAM_ASSIGNMENT_ALGORITHM_CASES',
