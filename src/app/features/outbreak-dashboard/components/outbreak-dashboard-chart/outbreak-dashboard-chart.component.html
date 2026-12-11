@@ -1,11 +1,13 @@
 <article
   class="gd-od-card"
   [class.gd-od-card-full]="chart.size === 'full'"
+  [class.gd-od-card-small]="chart.size === 'small'"
+  [class.gd-od-card-kind-card]="isCard"
   [style.animation-delay.ms]="index * 70">
 
   <!-- Header -->
   <header class="gd-od-card-header">
-    <span class="gd-od-card-icon gd-od-card-icon-{{chart.scale}}">
+    <span *ngIf="!isCard" class="gd-od-card-icon gd-od-card-icon-{{chart.scale}}">
       <mat-icon>{{scaleIcons[chart.scale]}}</mat-icon>
     </span>
     <div class="gd-od-card-titles">
@@ -13,7 +15,7 @@
       <small>
         {{sourceLabel | translate}}
         <span class="gd-od-card-dot">•</span>
-        {{('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (chart.scale | uppercase)) | translate}}
+        {{(isCard ? 'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_' + (chart.card?.preset | uppercase) : 'LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (chart.scale | uppercase)) | translate}}
       </small>
     </div>
 
@@ -35,7 +37,7 @@
         <mat-icon>file_download</mat-icon>
         <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_EXPORT_CSV' | translate}}</span>
       </button>
-      <button mat-menu-item type="button" [disabled]="!hasData || showTable" (click)="exportImage()">
+      <button *ngIf="!isCard" mat-menu-item type="button" [disabled]="!hasData || showTable" (click)="exportImage()">
         <mat-icon>image</mat-icon>
         <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_EXPORT_IMAGE' | translate}}</span>
       </button>
@@ -47,7 +49,7 @@
         </button>
         <button mat-menu-item type="button" (click)="toggleSize.emit()">
           <mat-icon>{{chart.size === 'full' ? 'close_fullscreen' : 'open_in_full'}}</mat-icon>
-          <span>{{(chart.size === 'full' ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_HALF_WIDTH' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_FULL_WIDTH') | translate}}</span>
+          <span>{{nextSizeToken | translate}}</span>
         </button>
         <button mat-menu-item type="button" [disabled]="isFirst" (click)="move.emit(-1)">
           <mat-icon>arrow_back</mat-icon>
@@ -66,7 +68,7 @@
   </header>
 
   <!-- Numbers -->
-  <div *ngIf="statistics && !variableMissing" class="gd-od-card-kpis">
+  <div *ngIf="statistics && !variableMissing && !isCard" class="gd-od-card-kpis">
     <div class="gd-od-card-kpi gd-od-card-kpi-main">
       <strong>{{displayAnswered}}</strong>
       <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_ANSWERED' | translate}}</span>
@@ -119,15 +121,23 @@
       <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_VARIABLE_MISSING' | translate: {variable: chart.variable} }}</span>
     </div>
 
+    <!-- Card -->
+    <app-outbreak-dashboard-card-view
+      *ngIf="isCard && !loading && !failed && !variableMissing && statistics && !showTable"
+      [chart]="chart"
+      [variable]="variable"
+      [statistics]="statistics">
+    </app-outbreak-dashboard-card-view>
+
     <!-- No answers -->
-    <div *ngIf="!loading && !failed && !variableMissing && statistics && !hasData" class="gd-od-card-state">
+    <div *ngIf="!isCard && !loading && !failed && !variableMissing && statistics && !hasData" class="gd-od-card-state">
       <mat-icon>inbox</mat-icon>
       <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_NO_ANSWERS' | translate}}</span>
     </div>
 
     <!-- Chart -->
     <div
-      [hidden]="loading || failed || variableMissing || !hasData || showTable"
+      [hidden]="isCard || loading || failed || variableMissing || !hasData || showTable"
       class="gd-od-card-chart"
       [style.min-height.px]="hasData ? chartHeight : 0">
       <div [id]="chartId"></div>
@@ -163,7 +173,7 @@
   </div>
 
   <!-- Notes -->
-  <footer *ngIf="statistics && !variableMissing && (statistics.multiple || chart.scale === 'text' || variable?.parent)" class="gd-od-card-note">
+  <footer *ngIf="statistics && !variableMissing && !isCard && (statistics.multiple || chart.scale === 'text' || variable?.parent)" class="gd-od-card-note">
     <mat-icon>info</mat-icon>
     <div>
       <span *ngIf="variable?.parent">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_CONDITIONAL' | translate}} </span>

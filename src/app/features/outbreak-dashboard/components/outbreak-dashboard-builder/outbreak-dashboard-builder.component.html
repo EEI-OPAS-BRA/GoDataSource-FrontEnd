@@ -24,19 +24,78 @@
     </div>
 
     <!-- Chart -->
-    <div class="gd-odb-option">
+    <div *ngIf="!(single && item.chart.chart === 'card')" class="gd-odb-option">
       <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_CHART' | translate}}</label>
       <div class="gd-odb-chips">
         <button
           *ngFor="let chart of chartsOf(item)"
           type="button"
           class="gd-odb-chip"
-          [class.gd-odb-chip-active]="item.chart.chart === chart"
-          (click)="setChart(item, chart)">
-          <mat-icon>{{chartIcons[chart]}}</mat-icon>
+          [class.gd-odb-chip-active]="single ? item.chart.chart === chart : item.chartTypes.indexOf(chart) > -1"
+          [class.gd-odb-chip-preview]="!single && item.chartTypes.length > 1 && item.chart.chart === chart"
+          (click)="single ? setChart(item, chart) : toggleChart(item, chart)">
+          <mat-icon>{{!single && item.chartTypes.indexOf(chart) > -1 ? 'check' : chartIcons[chart]}}</mat-icon>
           {{('LNG_PAGE_OUTBREAK_DASHBOARD_CHART_' + (chart | uppercase)) | translate}}
         </button>
       </div>
+    </div>
+
+    <!-- Cards (numbers in evidence) -->
+    <div *ngIf="!single || item.chart.chart === 'card'" class="gd-odb-option gd-odb-option-wide gd-odb-cards">
+      <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_CARDS' | translate}}</label>
+      <small class="gd-odb-cards-help">{{(single ? 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_CARDS_HELP_SINGLE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_CARDS_HELP') | translate}}</small>
+
+      <!-- Models -->
+      <div class="gd-odb-card-gallery">
+        <button
+          *ngFor="let preset of cardsOf(item)"
+          type="button"
+          class="gd-odb-card-tile"
+          [class.gd-odb-card-tile-active]="single ? item.chart.card?.preset === preset : hasCard(item, preset)"
+          [class.gd-odb-card-tile-custom]="preset === 'custom'"
+          (click)="single ? selectSingleCard(item, preset) : toggleCard(item, preset)">
+          <span class="gd-odb-card-tile-head">
+            <mat-icon>{{(single ? item.chart.card?.preset === preset : hasCard(item, preset)) ? 'check_circle' : (preset === 'custom' && !single ? 'add_circle' : cardIcons[preset])}}</mat-icon>
+            <strong>{{cardText('', preset)}}</strong>
+          </span>
+          <small>{{cardText('DESCRIPTION_', preset)}}</small>
+          <span class="gd-odb-card-tile-preview">
+            <app-outbreak-dashboard-card-view
+              [chart]="galleryCard(item, preset)"
+              [variable]="item.variable"
+              [statistics]="previewStatistics(item)"
+              [compact]="true">
+            </app-outbreak-dashboard-card-view>
+          </span>
+        </button>
+      </div>
+
+      <!-- Cards of the variable (review) -->
+      <div *ngIf="!single && item.cards.length" class="gd-odb-chosen-cards">
+        <div
+          *ngFor="let card of item.cards"
+          class="gd-odb-chosen-card"
+          [class.gd-odb-chosen-card-open]="item.editingCardId === card.id">
+          <mat-icon>{{card.card?.icon || cardIcons[card.card?.preset]}}</mat-icon>
+          <span class="gd-odb-chosen-card-name">{{card.card?.label || cardText('', card.card?.preset)}}</span>
+          <button type="button" mat-button color="primary" (click)="toggleEditCard(item, card)">
+            <mat-icon>{{item.editingCardId === card.id ? 'expand_less' : 'tune'}}</mat-icon>
+            {{(item.editingCardId === card.id ? 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_CLOSE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_CARD_CUSTOMIZE') | translate}}
+          </button>
+          <button
+            type="button"
+            mat-icon-button
+            [matTooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_CARD_REMOVE' | translate"
+            (click)="removeCard(item, card)">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      </div>
+
+      <!-- Options of the card -->
+      <ng-container *ngIf="single ? item.chart : editingCard(item) as card">
+        <ng-container *ngTemplateOutlet="cardEditor; context: {item: item, card: card, single: single}"></ng-container>
+      </ng-container>
     </div>
 
     <!-- Order of the categories -->
@@ -138,6 +197,9 @@
       <mat-button-toggle-group
         [(ngModel)]="item.chart.size"
         (ngModelChange)="refreshPreview(true)">
+        <mat-button-toggle *ngIf="item.chart.chart === 'card'" value="small">
+          <mat-icon>crop_square</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_SMALL' | translate}}
+        </mat-button-toggle>
         <mat-button-toggle value="half">
           <mat-icon>view_column</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_HALF' | translate}}
         </mat-button-toggle>
@@ -145,6 +207,174 @@
           <mat-icon>view_agenda</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_FULL' | translate}}
         </mat-button-toggle>
       </mat-button-toggle-group>
+    </div>
+  </div>
+</ng-template>
+
+<!-- Options of a card -->
+<ng-template #cardEditor let-item="item" let-card="card" let-single="single">
+  <div class="gd-odb-card-editor" [class.gd-odb-card-editor-single]="single">
+
+    <!-- Preview (review; one card: the preview of the page) -->
+    <div *ngIf="!single" class="gd-odb-card-editor-preview">
+      <app-outbreak-dashboard-card-view
+        [chart]="card"
+        [variable]="item.variable"
+        [statistics]="previewStatistics(item)">
+      </app-outbreak-dashboard-card-view>
+    </div>
+
+    <div class="gd-odb-card-editor-fields">
+      <!-- What is measured -->
+      <div *ngIf="card.card?.preset === 'custom'" class="gd-odb-card-field">
+        <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_METRIC' | translate}}</label>
+        <div class="gd-odb-chips">
+          <button
+            *ngFor="let metric of metricsOf(item)"
+            type="button"
+            class="gd-odb-chip gd-odb-chip-small"
+            [class.gd-odb-chip-active]="card.card.metric === metric"
+            (click)="setCardOption(item, card, {metric: metric})">
+            {{cardText('METRIC_', metric)}}
+          </button>
+        </div>
+      </div>
+
+      <!-- Answers -->
+      <div *ngIf="cardHas(card, 'values')" class="gd-odb-card-field">
+        <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_VALUES' | translate}}</label>
+        <div class="gd-odb-chips">
+          <button
+            type="button"
+            class="gd-odb-chip gd-odb-chip-small"
+            [class.gd-odb-chip-active]="!card.card?.values?.length"
+            (click)="toggleCardValue(item, card)">
+            <mat-icon>auto_awesome</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_VALUES_AUTO' | translate}}
+          </button>
+          <button
+            *ngFor="let category of cardCategories(item)"
+            type="button"
+            class="gd-odb-chip gd-odb-chip-small"
+            [class.gd-odb-chip-active]="card.card?.values?.indexOf(category.key) > -1"
+            (click)="toggleCardValue(item, card, category.key)">
+            {{category.label}} <span class="gd-odb-chip-count">{{category.count}}</span>
+          </button>
+        </div>
+        <small class="gd-odb-card-help">{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_VALUES_HELP' | translate}}</small>
+      </div>
+
+      <!-- Number / percent -->
+      <div *ngIf="cardHas(card, 'display')" class="gd-odb-card-field">
+        <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_DISPLAY' | translate}}</label>
+        <div class="gd-odb-chips">
+          <button
+            *ngFor="let display of cardDisplays"
+            type="button"
+            class="gd-odb-chip gd-odb-chip-small"
+            [class.gd-odb-chip-active]="(card.card?.display || 'both') === display"
+            (click)="setCardOption(item, card, {display: display})">
+            {{cardText('DISPLAY_', display)}}
+          </button>
+        </div>
+      </div>
+
+      <!-- How many answers -->
+      <div *ngIf="cardHas(card, 'top')" class="gd-odb-card-field">
+        <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_TOP' | translate}}</label>
+        <div class="gd-odb-chips">
+          <button
+            *ngFor="let top of cardTops"
+            type="button"
+            class="gd-odb-chip gd-odb-chip-small"
+            [class.gd-odb-chip-active]="card.card?.top === top"
+            (click)="setCardOption(item, card, {top: top})">
+            {{top}}
+          </button>
+        </div>
+      </div>
+
+      <!-- Sentence -->
+      <mat-form-field appearance="outline" class="gd-odb-card-label">
+        <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_LABEL' | translate}}</mat-label>
+        <input
+          matInput
+          maxlength="120"
+          [placeholder]="'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_LABEL_PLACEHOLDER' | translate"
+          [ngModel]="card.card?.label"
+          (ngModelChange)="setCardOption(item, card, {label: $event})">
+      </mat-form-field>
+
+      <!-- Alert colors -->
+      <div *ngIf="cardHas(card, 'thresholds')" class="gd-odb-card-field">
+        <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_THRESHOLDS' | translate}}</label>
+        <div class="gd-odb-card-thresholds">
+          <mat-form-field appearance="outline">
+            <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_WARNING' | translate}}</mat-label>
+            <input
+              matInput
+              type="number"
+              [ngModel]="card.card?.thresholds?.warning"
+              (ngModelChange)="setCardThreshold(item, card, 'warning', $event)">
+            <span matSuffix>%</span>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_DANGER' | translate}}</mat-label>
+            <input
+              matInput
+              type="number"
+              [ngModel]="card.card?.thresholds?.danger"
+              (ngModelChange)="setCardThreshold(item, card, 'danger', $event)">
+            <span matSuffix>%</span>
+          </mat-form-field>
+          <mat-checkbox
+            color="primary"
+            [ngModel]="!!card.card?.thresholds?.lowerIsWorse"
+            (ngModelChange)="setCardThreshold(item, card, 'lowerIsWorse', $event)">
+            {{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_LOWER_IS_WORSE' | translate}}
+          </mat-checkbox>
+        </div>
+        <small class="gd-odb-card-help">{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_THRESHOLDS_HELP' | translate}}</small>
+      </div>
+
+      <!-- Icon -->
+      <div *ngIf="cardHas(card, 'icon')" class="gd-odb-card-field">
+        <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_ICON' | translate}}</label>
+        <div class="gd-odb-card-icons">
+          <button
+            type="button"
+            class="gd-odb-card-icon"
+            [class.gd-odb-card-icon-active]="!card.card?.icon"
+            [matTooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_ICON_AUTO' | translate"
+            (click)="setCardOption(item, card, {icon: undefined})">
+            <mat-icon>{{cardIcons[card.card?.preset]}}</mat-icon>
+          </button>
+          <button
+            *ngFor="let icon of cardUserIcons"
+            type="button"
+            class="gd-odb-card-icon"
+            [class.gd-odb-card-icon-active]="card.card?.icon === icon"
+            (click)="setCardOption(item, card, {icon: icon})">
+            <mat-icon>{{icon}}</mat-icon>
+          </button>
+        </div>
+      </div>
+
+      <!-- Color -->
+      <div class="gd-odb-card-field">
+        <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_EDITOR_COLOR' | translate}}</label>
+        <div class="gd-odb-card-colors">
+          <button
+            *ngFor="let color of cardColorNames"
+            type="button"
+            class="gd-odb-card-color"
+            [class.gd-odb-card-color-active]="(card.card?.color || 'primary') === color"
+            [style.background]="cardColors[color]"
+            [matTooltip]="cardText('COLOR_', color)"
+            (click)="setCardOption(item, card, {color: color === 'primary' ? undefined : color})">
+            <mat-icon *ngIf="(card.card?.color || 'primary') === color">check</mat-icon>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </ng-template>
@@ -293,9 +523,16 @@
           <span class="gd-odb-summary" [matTooltip]="item.variable.suggestion.reason ? (item.variable.suggestion.reason | translate) : ''">
             <mat-icon>{{scaleIcons[item.chart.scale]}}</mat-icon>
             <span>{{('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (item.chart.scale | uppercase)) | translate}}</span>
-            <span class="gd-odb-summary-sep">·</span>
-            <mat-icon>{{chartIcons[item.chart.chart]}}</mat-icon>
-            <span>{{('LNG_PAGE_OUTBREAK_DASHBOARD_CHART_' + (item.chart.chart | uppercase)) | translate}}</span>
+            <ng-container *ngFor="let chart of item.chartTypes">
+              <span class="gd-odb-summary-sep">·</span>
+              <mat-icon>{{chartIcons[chart]}}</mat-icon>
+              <span>{{('LNG_PAGE_OUTBREAK_DASHBOARD_CHART_' + (chart | uppercase)) | translate}}</span>
+            </ng-container>
+            <ng-container *ngIf="item.cards.length">
+              <span class="gd-odb-summary-sep">|</span>
+              <mat-icon>dashboard_customize</mat-icon>
+              <span>{{item.cards.length === 1 ? cardText('', item.cards[0].card?.preset) : ('LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_CARDS_COUNT' | translate: {count: item.cards.length})}}</span>
+            </ng-container>
           </span>
           <button
             type="button"
@@ -364,13 +601,13 @@
         <mat-icon>arrow_back</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BACK' | translate}}
       </button>
       <span class="gd-odb-spacer"></span>
-      <span class="gd-odb-count">{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SELECTED_COUNT' | translate: {count: selectedItems.length} }}</span>
+      <span class="gd-odb-count">{{selectedCardsCount ? ('LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SELECTED_CHARTS_CARDS' | translate: {charts: selectedChartsCount, cards: selectedCardsCount}) : ('LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SELECTED_COUNT' | translate: {count: selectedChartsCount})}}</span>
       <button
         type="button"
         mat-flat-button
         color="primary"
         class="gd-odb-generate"
-        [disabled]="!selectedItems.length"
+        [disabled]="!(selectedChartsCount + selectedCardsCount)"
         (click)="generate()">
         <mat-icon>auto_awesome</mat-icon>
         {{(charts?.length ? 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_UPDATE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_GENERATE') | translate}}
@@ -384,8 +621,9 @@
 <!-- ======================================================================= -->
 <section *ngIf="mode === 'single'" class="gd-odb gd-odb-single">
   <header class="gd-odb-intro">
-    <h2>{{(editChart ? 'LNG_PAGE_OUTBREAK_DASHBOARD_EDIT_CHART_TITLE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_TITLE') | translate}}</h2>
-    <p>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_HELP' | translate}}</p>
+    <h2 *ngIf="kind !== 'card'">{{(editChart ? 'LNG_PAGE_OUTBREAK_DASHBOARD_EDIT_CHART_TITLE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_TITLE') | translate}}</h2>
+    <h2 *ngIf="kind === 'card'">{{(editChart ? 'LNG_PAGE_OUTBREAK_DASHBOARD_EDIT_CARD_TITLE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CARD_TITLE') | translate}}</h2>
+    <p>{{(kind === 'card' ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CARD_HELP' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_HELP') | translate}}</p>
   </header>
 
   <div class="gd-odb-single-layout">
@@ -472,8 +710,8 @@
     </button>
     <span class="gd-odb-spacer"></span>
     <button type="button" mat-flat-button color="primary" [disabled]="!singleItem" (click)="saveSingle()">
-      <mat-icon>{{editChart ? 'save' : 'add_chart'}}</mat-icon>
-      {{(editChart ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_SAVE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_ADD') | translate}}
+      <mat-icon>{{editChart ? 'save' : (kind === 'card' ? 'dashboard_customize' : 'add_chart')}}</mat-icon>
+      {{(editChart ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_SAVE' : (kind === 'card' ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CARD_ADD' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_ADD')) | translate}}
     </button>
   </footer>
 </section>

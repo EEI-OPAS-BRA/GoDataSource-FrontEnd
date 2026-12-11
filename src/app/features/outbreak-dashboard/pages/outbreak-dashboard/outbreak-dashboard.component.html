@@ -61,6 +61,9 @@
             <button type="button" mat-flat-button color="primary" (click)="addChart()">
               <mat-icon>add_chart</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART' | translate}}
             </button>
+            <button type="button" mat-flat-button color="primary" (click)="addCard()">
+              <mat-icon>dashboard_customize</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CARD' | translate}}
+            </button>
             <button type="button" mat-icon-button [matMenuTriggerFor]="moreMenu">
               <mat-icon>more_vert</mat-icon>
             </button>
@@ -91,6 +94,7 @@
         [variables]="builderVariables"
         [charts]="charts"
         [editChart]="editChart"
+        [kind]="builderKind"
         [filters]="filters"
         (apply)="applyBuilder($event)"
         (cancel)="closeBuilder()">

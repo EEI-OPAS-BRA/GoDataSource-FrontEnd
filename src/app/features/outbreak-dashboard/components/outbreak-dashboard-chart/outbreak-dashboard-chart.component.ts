@@ -119,6 +119,25 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
   }
 
   /**
+   * Card (numbers in evidence) instead of a chart
+   */
+  get isCard(): boolean {
+    return this.chart?.chart === 'card';
+  }
+
+  /**
+   * Text of the action that changes the size (charts: half <=> full; cards: small => half => full => small)
+   */
+  get nextSizeToken(): string {
+    if (this.isCard) {
+      return this.chart.size === 'small' ?
+        'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_HALF_WIDTH' :
+        (this.chart.size === 'half' ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_FULL_WIDTH' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_SMALL_WIDTH');
+    }
+    return this.chart?.size === 'full' ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_HALF_WIDTH' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_FULL_WIDTH';
+  }
+
+  /**
    * There is something to draw
    */
   get hasData(): boolean {
@@ -420,7 +439,7 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
    */
   private render(): void {
     this.destroyChart();
-    if (!this.hasData || !document.getElementById(this.chartId)) {
+    if (this.isCard || !this.hasData || !document.getElementById(this.chartId)) {
       return;
     }
 

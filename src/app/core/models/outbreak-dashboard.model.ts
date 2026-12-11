@@ -16,7 +16,87 @@ export type OutbreakDashboardScale = 'nominal' | 'ordinal' | 'discrete' | 'conti
 /**
  * Chart
  */
-export type OutbreakDashboardChartType = 'bar' | 'pie' | 'histogram' | 'line';
+export type OutbreakDashboardChartType = 'bar' | 'pie' | 'histogram' | 'line' | 'card';
+
+/**
+ * Model of card (numbers in evidence instead of a chart)
+ * - highlight: one number (the chosen answers, or the most frequent one)
+ * - compare: the answers side by side
+ * - ranking: the most frequent answers
+ * - indicator: percent of the chosen answers, with alert colors
+ * - summary: mean, median & range of the numbers
+ * - coverage: how many records answered the question
+ * - custom: built by the user
+ */
+export type OutbreakDashboardCardPreset = 'highlight' | 'compare' | 'ranking' | 'indicator' | 'summary' | 'coverage' | 'custom';
+
+/**
+ * What a custom card measures
+ * - count / percent / percentTotal: of the chosen answers (percent of who answered / of every record)
+ * - mean / median / min / max: of the numbers
+ * - answered: how many answered; coverage: percent of the records that answered
+ */
+export type OutbreakDashboardCardMetric = 'count' | 'percent' | 'percentTotal' | 'mean' | 'median' | 'min' | 'max' | 'answered' | 'coverage';
+
+/**
+ * How the value of a card is shown
+ */
+export type OutbreakDashboardCardDisplay = 'number' | 'percent' | 'both';
+
+/**
+ * Color of a card
+ */
+export type OutbreakDashboardCardColor = 'primary' | 'blue' | 'orange' | 'red' | 'purple' | 'green';
+
+/**
+ * Options of a card
+ */
+export interface IOutbreakDashboardCard {
+  preset: OutbreakDashboardCardPreset;
+  metric?: OutbreakDashboardCardMetric;
+  // chosen answers (summed); none: the most frequent answer
+  values?: string[];
+  display?: OutbreakDashboardCardDisplay;
+  // how many answers are listed (ranking / compare)
+  top?: number;
+  // sentence under the number
+  label?: string;
+  icon?: string;
+  color?: OutbreakDashboardCardColor;
+  // alert colors of a percent (from warning / from danger; lowerIsWorse: the alert is for low values)
+  thresholds?: {
+    warning?: number;
+    danger?: number;
+    lowerIsWorse?: boolean;
+  };
+}
+
+/**
+ * Card ready to be shown
+ */
+export interface IOutbreakDashboardCardView {
+  layout: 'number' | 'compare' | 'ranking' | 'summary';
+  // main value & the value next to it (ex.: 210 & 51,3%)
+  value?: string;
+  secondary?: string;
+  // what the value is about (answers / sentence of the user)
+  caption?: string;
+  // bar under the value (0 - 100)
+  progress?: number;
+  level?: 'ok' | 'warning' | 'danger';
+  items?: {
+    label: string,
+    value: string,
+    secondary?: string,
+    percent: number,
+    color: string
+  }[];
+  stats?: {
+    label: string,
+    value: string
+  }[];
+  empty?: boolean;
+}
 
 /**
  * Grouping of dates
@@ -26,7 +106,7 @@ export type OutbreakDashboardDateGroup = 'day' | 'week' | 'month';
 /**
  * Size of a chart in the dashboard
  */
-export type OutbreakDashboardChartSize = 'half' | 'full';
+export type OutbreakDashboardChartSize = 'small' | 'half' | 'full';
 
 /**
  * Ranges of the numbers
@@ -53,6 +133,7 @@ export interface IOutbreakDashboardChart {
   order?: string[];
   bins?: IOutbreakDashboardBins;
   dateGroup?: OutbreakDashboardDateGroup;
+  card?: IOutbreakDashboardCard;
 }
 
 /**
@@ -123,6 +204,12 @@ export interface IOutbreakDashboardSource {
 export interface IOutbreakDashboardVariables {
   scaleCharts: {
     [scale: string]: OutbreakDashboardChartType[]
+  };
+  scaleCards?: {
+    [scale: string]: OutbreakDashboardCardPreset[]
+  };
+  scaleCardMetrics?: {
+    [scale: string]: OutbreakDashboardCardMetric[]
   };
   dateGroups: OutbreakDashboardDateGroup[];
   sources: IOutbreakDashboardSource[];
@@ -235,6 +322,63 @@ export class OutbreakDashboardModel {
       line: 'show_chart'
     };
 
+  // icons of the cards
+  static readonly CARD_ICONS: {
+    [preset: string]: string
+  } = {
+      highlight: 'looks_one',
+      compare: 'compare_arrows',
+      ranking: 'emoji_events',
+      indicator: 'speed',
+      summary: 'functions',
+      coverage: 'fact_check',
+      custom: 'auto_fix_high'
+    };
+
+  // icons the user can give to a card
+  static readonly CARD_USER_ICONS: string[] = [
+    'person', 'woman', 'man', 'groups', 'child_care', 'elderly', 'pregnant_woman',
+    'coronavirus', 'sick', 'vaccines', 'medication', 'local_hospital', 'emergency', 'bed',
+    'science', 'biotech', 'thermostat', 'monitor_heart', 'warning', 'verified',
+    'home', 'location_on', 'public', 'event', 'schedule', 'trending_up', 'insights'
+  ];
+
+  // colors of the cards
+  static readonly CARD_COLORS: {
+    [color: string]: string
+  } = {
+      primary: '#2F7977',
+      blue: '#3B82C4',
+      orange: '#F2A541',
+      red: '#E4572E',
+      purple: '#7D5BA6',
+      green: '#4CB944'
+    };
+
+  // cards that can show a kind of variable (when the API doesn't say)
+  static readonly SCALE_CARDS: {
+    [scale: string]: OutbreakDashboardCardPreset[]
+  } = {
+      nominal: ['highlight', 'compare', 'ranking', 'indicator', 'coverage', 'custom'],
+      ordinal: ['highlight', 'compare', 'ranking', 'indicator', 'coverage', 'custom'],
+      discrete: ['summary', 'highlight', 'ranking', 'indicator', 'coverage', 'custom'],
+      continuous: ['summary', 'coverage', 'custom'],
+      date: ['coverage', 'custom'],
+      text: ['ranking', 'highlight', 'compare', 'indicator', 'coverage', 'custom']
+    };
+
+  // what a custom card can measure (when the API doesn't say)
+  static readonly SCALE_CARD_METRICS: {
+    [scale: string]: OutbreakDashboardCardMetric[]
+  } = {
+      nominal: ['count', 'percent', 'percentTotal', 'answered', 'coverage'],
+      ordinal: ['count', 'percent', 'percentTotal', 'answered', 'coverage'],
+      discrete: ['mean', 'median', 'min', 'max', 'count', 'percent', 'percentTotal', 'answered', 'coverage'],
+      continuous: ['mean', 'median', 'min', 'max', 'answered', 'coverage'],
+      date: ['answered', 'coverage'],
+      text: ['count', 'percent', 'percentTotal', 'answered', 'coverage']
+    };
+
   // colors of the charts
   static readonly PALETTE: string[] = [
     '#2F7977',
@@ -338,6 +482,287 @@ export class OutbreakDashboardModel {
     } else {
       delete chart.dateGroup;
     }
+  }
+
+  /**
+   * New card of a variable (options of the model of card)
+   */
+  static newCard(
+    source: string,
+    variable: IOutbreakDashboardVariable,
+    scale: OutbreakDashboardScale,
+    preset: OutbreakDashboardCardPreset,
+    scaleCardMetrics?: {
+      [scale: string]: OutbreakDashboardCardMetric[]
+    }
+  ): IOutbreakDashboardChart {
+    const card: IOutbreakDashboardCard = {
+      preset
+    };
+    switch (preset) {
+      case 'highlight':
+        card.display = 'both';
+        break;
+      case 'compare':
+        card.display = 'both';
+        card.top = 4;
+        break;
+      case 'ranking':
+        card.display = 'both';
+        card.top = 5;
+        break;
+      case 'indicator':
+        card.display = 'percent';
+        break;
+      case 'custom':
+        card.metric = ((scaleCardMetrics && scaleCardMetrics[scale]) || OutbreakDashboardModel.SCALE_CARD_METRICS[scale] || ['answered'])[0];
+        card.display = 'both';
+        card.icon = 'insights';
+        break;
+    }
+    return {
+      id: OutbreakDashboardModel.newChartId(),
+      source,
+      variable: variable.variable,
+      scale,
+      chart: 'card',
+      size: preset === 'compare' || preset === 'ranking' ? 'half' : 'small',
+      card
+    };
+  }
+
+  /**
+   * Metric of a card (presets measure something fixed)
+   */
+  static cardMetric(chart: IOutbreakDashboardChart): OutbreakDashboardCardMetric {
+    const card: IOutbreakDashboardCard = chart.card || {
+      preset: 'highlight'
+    };
+    switch (card.preset) {
+      case 'custom':
+        return card.metric || 'answered';
+      case 'indicator':
+        return 'percent';
+      case 'coverage':
+        return 'coverage';
+      case 'summary':
+        return 'mean';
+      default:
+        return 'count';
+    }
+  }
+
+  /**
+   * The metric of a card counts chosen answers
+   */
+  static cardUsesValues(chart: IOutbreakDashboardChart): boolean {
+    const card = chart.card;
+    if (!card) {
+      return false;
+    }
+    if (card.preset === 'highlight' || card.preset === 'indicator') {
+      return true;
+    }
+    return card.preset === 'custom' && ['count', 'percent', 'percentTotal'].indexOf(card.metric) > -1;
+  }
+
+  /**
+   * Level of alert of a percent
+   */
+  static cardLevel(card: IOutbreakDashboardCard, value: number): 'ok' | 'warning' | 'danger' {
+    const thresholds = card?.thresholds;
+    if (!thresholds || (thresholds.warning === undefined && thresholds.danger === undefined) || value === null || isNaN(value)) {
+      return undefined;
+    }
+    const reached = (limit: number): boolean => limit !== undefined && limit !== null && (
+      thresholds.lowerIsWorse ? value <= limit : value >= limit
+    );
+    if (reached(thresholds.danger)) {
+      return 'danger';
+    }
+    if (reached(thresholds.warning)) {
+      return 'warning';
+    }
+    return 'ok';
+  }
+
+  /**
+   * Card ready to be shown
+   */
+  static buildCard(
+    chart: IOutbreakDashboardChart,
+    series: IOutbreakDashboardSeries,
+    statistics: IOutbreakDashboardStatistics,
+    texts: {
+      answeredOf: (answered: number, total: number) => string,
+      others: string,
+      mean: string,
+      median: string,
+      range: string,
+      sd: string,
+      min: string,
+      max: string,
+      answered: string
+    }
+  ): IOutbreakDashboardCardView {
+    const card: IOutbreakDashboardCard = chart.card || {
+      preset: 'highlight'
+    };
+    const format = OutbreakDashboardModel.formatNumber;
+    const percentText = (value: number): string => `${format(value, 1)}%`;
+    const categories: IOutbreakDashboardCategory[] = (series?.categories || []).filter((category) => category.count > 0);
+    const total: number = statistics?.total || 0;
+    const answered: number = statistics?.answered || 0;
+    const display: OutbreakDashboardCardDisplay = card.display || 'both';
+    const colorOf = (index: number): string => card.color && index === 0 ?
+      OutbreakDashboardModel.CARD_COLORS[card.color] :
+      OutbreakDashboardModel.PALETTE[index % OutbreakDashboardModel.PALETTE.length];
+    const show = (count: number, percent: number): { value: string, secondary?: string } => {
+      if (display === 'number') {
+        return {
+          value: format(count, 0)
+        };
+      }
+      if (display === 'percent') {
+        return {
+          value: percentText(percent),
+          secondary: format(count, 0)
+        };
+      }
+      return {
+        value: format(count, 0),
+        secondary: percentText(percent)
+      };
+    };
+    const coverage: number = total ? (answered * 100) / total : 0;
+
+    // nothing to show
+    if (!statistics || (!answered && card.preset !== 'coverage' && OutbreakDashboardModel.cardMetric(chart) !== 'coverage')) {
+      return {
+        layout: 'number',
+        value: '—',
+        empty: true
+      };
+    }
+
+    // several answers
+    if (card.preset === 'compare' || card.preset === 'ranking') {
+      const top: number = card.top || (card.preset === 'compare' ? 4 : 5);
+      const sorted: IOutbreakDashboardCategory[] = card.preset === 'ranking' || !['ordinal', 'discrete'].includes(chart.scale) ?
+        categories.slice().sort((a, b) => b.count - a.count) :
+        categories.slice();
+      const shown: IOutbreakDashboardCategory[] = sorted.slice(0, top);
+      const items = shown.map((category, index) => Object.assign({
+        label: category.label,
+        percent: category.percent,
+        color: card.preset === 'ranking' ? colorOf(0) : colorOf(index)
+      }, show(category.count, category.percent)));
+
+      // the others together (compare)
+      if (card.preset === 'compare' && sorted.length > top) {
+        const rest: IOutbreakDashboardCategory[] = sorted.slice(top);
+        const count: number = rest.reduce((sum, category) => sum + category.count, 0);
+        const percent: number = rest.reduce((sum, category) => sum + category.percent, 0);
+        items.push(Object.assign({
+          label: texts.others.replace('{{count}}', String(rest.length)),
+          percent,
+          color: '#94A3B8'
+        }, show(count, percent)));
+      }
+      return {
+        layout: card.preset === 'compare' ? 'compare' : 'ranking',
+        caption: card.label,
+        items
+      };
+    }
+
+    // numbers
+    if (card.preset === 'summary') {
+      const numbers = series?.numbers;
+      if (!numbers) {
+        return {
+          layout: 'number',
+          value: '—',
+          empty: true
+        };
+      }
+      return {
+        layout: 'summary',
+        value: format(numbers.mean, 1),
+        caption: card.label || texts.mean,
+        stats: [{
+          label: texts.median,
+          value: format(numbers.median, 1)
+        }, {
+          label: texts.range,
+          value: `${format(numbers.min, 2)} – ${format(numbers.max, 2)}`
+        }, {
+          label: texts.sd,
+          value: format(numbers.sd, 1)
+        }]
+      };
+    }
+
+    // one number
+    const metric: OutbreakDashboardCardMetric = OutbreakDashboardModel.cardMetric(chart);
+    let chosen: IOutbreakDashboardCategory[] = [];
+    if (OutbreakDashboardModel.cardUsesValues(chart)) {
+      chosen = card.values?.length ?
+        (series?.categories || []).filter((category) => card.values.indexOf(category.key) > -1) :
+        categories.slice().sort((a, b) => b.count - a.count).slice(0, 1);
+    }
+    const chosenCount: number = chosen.reduce((sum, category) => sum + category.count, 0);
+    const chosenPercent: number = chosen.reduce((sum, category) => sum + category.percent, 0);
+    const chosenCaption: string = chosen.map((category) => category.label).join(' + ');
+    const view: IOutbreakDashboardCardView = {
+      layout: 'number'
+    };
+    switch (metric) {
+      case 'count':
+        Object.assign(view, show(chosenCount, chosenPercent), {
+          caption: card.label || chosenCaption,
+          progress: chosenPercent
+        });
+        break;
+      case 'percent':
+        view.value = percentText(chosenPercent);
+        view.secondary = display === 'percent' ? undefined : format(chosenCount, 0);
+        view.caption = card.label || chosenCaption;
+        view.progress = chosenPercent;
+        view.level = OutbreakDashboardModel.cardLevel(card, chosenPercent);
+        break;
+      case 'percentTotal': {
+        const percent: number = total ? (chosenCount * 100) / total : 0;
+        view.value = percentText(percent);
+        view.secondary = display === 'percent' ? undefined : format(chosenCount, 0);
+        view.caption = card.label || chosenCaption;
+        view.progress = percent;
+        view.level = OutbreakDashboardModel.cardLevel(card, percent);
+        break;
+      }
+      case 'mean':
+      case 'median':
+      case 'min':
+      case 'max': {
+        const numbers = series?.numbers;
+        view.value = numbers ? format(numbers[metric], metric === 'min' || metric === 'max' ? 2 : 1) : '—';
+        view.caption = card.label || texts[metric];
+        break;
+      }
+      case 'answered':
+        view.value = format(answered, 0);
+        view.secondary = display === 'number' ? undefined : percentText(coverage);
+        view.caption = card.label || texts.answered;
+        view.progress = coverage;
+        break;
+      case 'coverage':
+        view.value = percentText(coverage);
+        view.caption = card.label || texts.answeredOf(answered, total);
+        view.progress = coverage;
+        view.level = OutbreakDashboardModel.cardLevel(card, coverage);
+        break;
+    }
+    return view;
   }
 
   /**

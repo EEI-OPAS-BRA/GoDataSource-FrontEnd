@@ -1,0 +1,72 @@
+<div
+  *ngIf="view"
+  class="gd-odc"
+  [class.gd-odc-compact]="compact"
+  [class.gd-odc-empty]="view.empty"
+  [style.--gd-odc-color]="color">
+
+  <ng-container [ngSwitch]="view.layout">
+
+    <!-- Answers side by side -->
+    <ng-container *ngSwitchCase="'compare'">
+      <div class="gd-odc-compare">
+        <div *ngFor="let item of view.items" class="gd-odc-compare-item" [style.--gd-odc-item-color]="item.color">
+          <span class="gd-odc-compare-label" [title]="item.label">
+            <span class="gd-odc-dot"></span>{{item.label}}
+          </span>
+          <strong>{{item.value}}</strong>
+          <small *ngIf="item.secondary">{{item.secondary}}</small>
+        </div>
+      </div>
+      <div class="gd-odc-split">
+        <span
+          *ngFor="let item of view.items"
+          [style.width.%]="width(item.percent, splitTotal)"
+          [style.background]="item.color"
+          [title]="item.label + ' · ' + item.value"></span>
+      </div>
+      <small *ngIf="view.caption" class="gd-odc-caption">{{view.caption}}</small>
+    </ng-container>
+
+    <!-- Most frequent answers -->
+    <ng-container *ngSwitchCase="'ranking'">
+      <ol class="gd-odc-ranking">
+        <li *ngFor="let item of view.items; let position = index">
+          <span class="gd-odc-position" [class.gd-odc-position-first]="position === 0">{{position + 1}}</span>
+          <div class="gd-odc-ranking-text">
+            <span class="gd-odc-ranking-label" [title]="item.label">{{item.label}}</span>
+            <span class="gd-odc-ranking-bar"><span [style.width.%]="width(item.percent, rankingMax)"></span></span>
+          </div>
+          <div class="gd-odc-ranking-value">
+            <strong>{{item.value}}</strong>
+            <small *ngIf="item.secondary">{{item.secondary}}</small>
+          </div>
+        </li>
+      </ol>
+      <small *ngIf="view.caption" class="gd-odc-caption">{{view.caption}}</small>
+    </ng-container>
+
+    <!-- One number (with the summary of the numbers) -->
+    <ng-container *ngSwitchDefault>
+      <div class="gd-odc-number">
+        <span class="gd-odc-icon"><mat-icon>{{icon}}</mat-icon></span>
+        <div class="gd-odc-main">
+          <div class="gd-odc-value">
+            <strong>{{view.value}}</strong>
+            <span *ngIf="view.secondary" class="gd-odc-secondary">{{view.secondary}}</span>
+          </div>
+          <small *ngIf="view.caption" class="gd-odc-caption" [title]="view.caption">{{view.caption}}</small>
+        </div>
+      </div>
+      <div *ngIf="view.progress !== undefined && view.progress !== null" class="gd-odc-progress">
+        <span [style.width.%]="width(view.progress)"></span>
+      </div>
+      <div *ngIf="view.stats?.length" class="gd-odc-stats">
+        <div *ngFor="let stat of view.stats">
+          <strong>{{stat.value}}</strong>
+          <small>{{stat.label}}</small>
+        </div>
+      </div>
+    </ng-container>
+  </ng-container>
+</div>

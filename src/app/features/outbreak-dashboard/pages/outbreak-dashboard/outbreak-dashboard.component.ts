@@ -13,6 +13,7 @@ import {
   IOutbreakDashboardStatistics,
   IOutbreakDashboardVariable,
   IOutbreakDashboardVariables,
+  OutbreakDashboardChartSize,
   OutbreakDashboardModel
 } from '../../../../core/models/outbreak-dashboard.model';
 import { AuthDataService } from '../../../../core/services/data/auth.data.service';
@@ -73,6 +74,8 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
 
   // builder: none / whole dashboard / one chart
   builderMode: 'create' | 'single' = null;
+  // single: add a chart or a card
+  builderKind: 'chart' | 'card' = 'chart';
   // variables with the counts of the answers (read only when the builder opens: with many records it takes a while)
   builderVariables: IOutbreakDashboardVariables;
   preparingBuilder: boolean = false;
@@ -340,6 +343,18 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
   addChart(): void {
     this.withBuilderVariables(() => {
       this.editChart = null;
+      this.builderKind = 'chart';
+      this.builderMode = 'single';
+    });
+  }
+
+  /**
+   * Add a card
+   */
+  addCard(): void {
+    this.withBuilderVariables(() => {
+      this.editChart = null;
+      this.builderKind = 'card';
       this.builderMode = 'single';
     });
   }
@@ -350,6 +365,7 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
   changeChart(chart: IOutbreakDashboardChart): void {
     this.withBuilderVariables(() => {
       this.editChart = chart;
+      this.builderKind = chart.chart === 'card' ? 'card' : 'chart';
       this.builderMode = 'single';
     });
   }
@@ -478,9 +494,16 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
    * Half / full width
    */
   toggleChartSize(chart: IOutbreakDashboardChart): void {
+    // charts: half <=> full; cards: small => half => full => small
+    const nextSize = (entry: IOutbreakDashboardChart): OutbreakDashboardChartSize => {
+      if (entry.chart === 'card') {
+        return entry.size === 'small' ? 'half' : (entry.size === 'half' ? 'full' : 'small');
+      }
+      return entry.size === 'full' ? 'half' : 'full';
+    };
     const charts = this.charts.map((entry) => entry.id === chart.id ?
       Object.assign({}, entry, {
-        size: entry.size === 'full' ? 'half' : 'full'
+        size: nextSize(entry)
       }) :
       entry
     );

@@ -10,18 +10,23 @@ import {
 import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { Subscription } from 'rxjs';
 import {
+  IOutbreakDashboardCard,
+  IOutbreakDashboardCategory,
   IOutbreakDashboardChart,
   IOutbreakDashboardFilters,
   IOutbreakDashboardSource,
   IOutbreakDashboardStatistics,
   IOutbreakDashboardVariable,
   IOutbreakDashboardVariables,
+  OutbreakDashboardCardMetric,
+  OutbreakDashboardCardPreset,
   OutbreakDashboardChartType,
   OutbreakDashboardModel,
   OutbreakDashboardScale
 } from '../../../../core/models/outbreak-dashboard.model';
 import { OutbreakDashboardDataService } from '../../../../core/services/data/outbreak-dashboard.data.service';
 import { I18nService } from '../../../../core/services/helper/i18n.service';
+import { LocalizationHelper } from '../../../../core/helperClasses/localization-helper';
 
 /**
  * Variable in the review of the builder
@@ -32,6 +37,19 @@ interface IBuilderItem {
   variable: IOutbreakDashboardVariable;
   selected: boolean;
   chart: IOutbreakDashboardChart;
+  // charts of the variable (the same options shown in more than one way, ex.: bars & pie); item.chart.chart is the one in the preview
+  chartTypes: OutbreakDashboardChartType[];
+  // ids of the charts already in the dashboard, per chart (so they keep their place)
+  chartIds: {
+    [chart: string]: string
+  };
+  // other charts of the variable already in the dashboard with the same chart (added one by one), kept as they are
+  keptCharts: IOutbreakDashboardChart[];
+  // cards of the variable (numbers in evidence) & the one being changed
+  cards: IOutbreakDashboardChart[];
+  editingCardId?: string;
+  // changes when the options shared by the charts & cards change (previews of the cards)
+  version: number;
   expanded: boolean;
   // the user looked at / changed the suggestion
   reviewed: boolean;
@@ -55,6 +73,8 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   @Input() variables: IOutbreakDashboardVariables;
   @Input() charts: IOutbreakDashboardChart[] = [];
   @Input() editChart: IOutbreakDashboardChart;
+  // single: a chart or a card
+  @Input() kind: 'chart' | 'card' = 'chart';
   @Input() filters: IOutbreakDashboardFilters = {};
 
   @Output() apply = new EventEmitter<IOutbreakDashboardChart[]>();
@@ -64,6 +84,12 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   readonly sourceIcons = OutbreakDashboardModel.SOURCE_ICONS;
   readonly scaleIcons = OutbreakDashboardModel.SCALE_ICONS;
   readonly chartIcons = OutbreakDashboardModel.CHART_ICONS;
+  readonly cardIcons = OutbreakDashboardModel.CARD_ICONS;
+  readonly cardUserIcons = OutbreakDashboardModel.CARD_USER_ICONS;
+  readonly cardColors = OutbreakDashboardModel.CARD_COLORS;
+  readonly cardColorNames: string[] = Object.keys(OutbreakDashboardModel.CARD_COLORS);
+  readonly cardDisplays: string[] = ['both', 'number', 'percent'];
+  readonly cardTops: number[] = [3, 4, 5, 6, 8, 10];
   readonly dateGroups: string[] = ['day', 'week', 'month'];
   readonly autoBinCounts: number[] = [5, 8, 10, 15];
 
@@ -93,6 +119,17 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   private _previewCharts: {
     [itemKey: string]: IOutbreakDashboardChart
   } = {};
+  // previews of the models of cards (gallery) & answers of the previews
+  private _galleryCards: {
+    [key: string]: IOutbreakDashboardChart
+  } = {};
+  private _categories: {
+    key: string,
+    statistics: IOutbreakDashboardStatistics,
+    categories: IOutbreakDashboardCategory[]
+  }[] = [];
+  private _singlePreviewCard: IOutbreakDashboardChart;
+  private _singlePreviewJson: string;
   // questions without answers are hidden until asked for (per source)
   showUnanswered: {
     [source: string]: boolean
@@ -163,14 +200,53 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
 
     // current dashboard: what it has; new dashboard: the suggestion
     if (this.charts?.length) {
-      this.charts.forEach((chart) => {
+      // only what the dashboard has is selected (not the suggestions)
+      this.items.forEach((item) => item.selected = false);
+      this.charts.filter((chart) => chart.chart !== 'card').forEach((chart) => {
         const item = this.items.find((entry) => entry.key === this.keyOf(chart.source, chart.variable));
-        if (item) {
+        if (!item) {
+          return;
+        }
+
+        // first chart of the variable: its options
+        if (!item.selected) {
           item.selected = true;
           item.reviewed = true;
           item.chart = JSON.parse(JSON.stringify(chart));
+          item.chartTypes = [chart.chart];
+          item.chartIds = {
+            [chart.chart]: chart.id
+          };
           item.edgesText = (chart.bins?.edges || []).join(', ');
+        } else if (item.chartTypes.indexOf(chart.chart) < 0) {
+          // the same variable shown in another way
+          item.chartTypes.push(chart.chart);
+          item.chartIds[chart.chart] = chart.id;
+        } else {
+          item.keptCharts.push(JSON.parse(JSON.stringify(chart)));
         }
+      });
+
+      // cards (a variable can have only cards: its options come from the first card)
+      this.charts.filter((chart) => chart.chart === 'card').forEach((card) => {
+        const item = this.items.find((entry) => entry.key === this.keyOf(card.source, card.variable));
+        if (!item) {
+          return;
+        }
+        if (!item.selected) {
+          item.selected = true;
+          item.reviewed = true;
+          item.chartTypes = [];
+          item.chart.scale = card.scale;
+          OutbreakDashboardModel.completeChart(item.chart, item.variable, this.variables.scaleCharts);
+          ['order', 'bins', 'dateGroup'].forEach((option) => {
+            if (card[option] !== undefined) {
+              item.chart[option] = JSON.parse(JSON.stringify(card[option]));
+            }
+          });
+          item.edgesText = (item.chart.bins?.edges || []).join(', ');
+        }
+        item.cards.push(JSON.parse(JSON.stringify(card)));
       });
       this.sources.forEach((source) => {
         this.chosenSources[source.key] = this.charts.some((chart) => chart.source === source.key);
@@ -226,6 +302,11 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
       variable,
       selected: variable.suggestion.selected,
       chart,
+      chartTypes: [chart.chart],
+      chartIds: {},
+      keptCharts: [],
+      cards: [],
+      version: 0,
       expanded: false,
       reviewed: !variable.suggestion.needsReview,
       edgesText: (chart.bins?.edges || []).join(', ')
@@ -318,6 +399,20 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
    */
   get selectedItems(): IBuilderItem[] {
     return this.items.filter((item) => item.selected && this.chosenSources[item.source.key]);
+  }
+
+  /**
+   * Number of charts of the selected items
+   */
+  get selectedChartsCount(): number {
+    return this.selectedItems.reduce((count, item) => count + item.chartTypes.length + item.keptCharts.length, 0);
+  }
+
+  /**
+   * Number of cards of the selected items
+   */
+  get selectedCardsCount(): number {
+    return this.selectedItems.reduce((count, item) => count + item.cards.length, 0);
   }
 
   /**
@@ -430,16 +525,51 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
     // keep the order of the current dashboard, then the new charts in the order of the questionnaires
     const selected = this.selectedItems;
     const charts: IOutbreakDashboardChart[] = [];
-    (this.charts || []).forEach((chart) => {
-      const item = selected.find((entry) => entry.key === this.keyOf(chart.source, chart.variable));
-      if (item) {
-        charts.push(this.cleanChart(item));
+    const added: {
+      [id: string]: boolean
+    } = {};
+    const add = (chart: IOutbreakDashboardChart) => {
+      // new charts of the same variable start with the same id
+      if (added[chart.id]) {
+        chart.id = OutbreakDashboardModel.newChartId();
+      }
+      added[chart.id] = true;
+      charts.push(chart);
+    };
+    (this.charts || []).forEach((current) => {
+      const item = selected.find((entry) => entry.key === this.keyOf(current.source, current.variable));
+      if (!item) {
+        return;
+      }
+      if (current.chart === 'card') {
+        const card = item.cards.find((entry) => entry.id === current.id);
+        if (card) {
+          add(this.cleanCard(item, card));
+        }
+        return;
+      }
+      const kept = item.keptCharts.find((entry) => entry.id === current.id);
+      if (kept) {
+        add(kept);
+        return;
+      }
+      const chartType = Object.keys(item.chartIds).find((type) => item.chartIds[type] === current.id) as OutbreakDashboardChartType;
+      if (chartType && item.chartTypes.indexOf(chartType) > -1) {
+        add(this.cleanChart(item, chartType, current));
       }
     });
     selected.forEach((item) => {
-      if (!charts.some((chart) => this.keyOf(chart.source, chart.variable) === item.key)) {
-        charts.push(this.cleanChart(item));
-      }
+      item.chartTypes.forEach((chartType) => {
+        if (!item.chartIds[chartType] || !added[item.chartIds[chartType]]) {
+          add(this.cleanChart(item, chartType));
+        }
+      });
+      item.keptCharts
+        .filter((chart) => !added[chart.id])
+        .forEach((chart) => add(chart));
+      item.cards
+        .filter((card) => !added[card.id])
+        .forEach((card) => add(this.cleanCard(item, card)));
     });
     this.apply.emit(charts);
   }
@@ -454,7 +584,28 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   setScale(item: IBuilderItem, scale: OutbreakDashboardScale): void {
     item.chart.scale = scale;
     item.reviewed = true;
+
+    // single card: the card stays a card (another model if this one can't show the kind of variable)
+    if (item.chart.chart === 'card') {
+      OutbreakDashboardModel.completeChart(item.chart, item.variable, this.variables.scaleCharts);
+      item.chart.chart = 'card';
+      if (this.cardsOf(item).indexOf(item.chart.card?.preset) < 0) {
+        this.selectSingleCard(item, this.cardsOf(item)[0]);
+      }
+      item.edgesText = (item.chart.bins?.edges || []).join(', ');
+      this.refreshPreview(false, item);
+      return;
+    }
+
     OutbreakDashboardModel.completeChart(item.chart, item.variable, this.variables.scaleCharts);
+    this.keepAllowedCharts(item);
+
+    // cards that can't show the kind of variable
+    const presets: OutbreakDashboardCardPreset[] = this.cardsOf(item);
+    item.cards = item.cards.filter((card) => presets.indexOf(card.card?.preset) > -1);
+    if (item.editingCardId && !item.cards.some((card) => card.id === item.editingCardId)) {
+      item.editingCardId = undefined;
+    }
     item.edgesText = (item.chart.bins?.edges || []).join(', ');
     if (scale === 'ordinal') {
       item.expanded = true;
@@ -469,6 +620,44 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
     item.chart.chart = chart;
     item.reviewed = true;
     this.refreshPreview(true, item);
+  }
+
+  /**
+   * Show / stop showing the variable with a chart (review: a variable can be shown in more than one way)
+   * - the chart that was just chosen is the one in the preview
+   */
+  toggleChart(item: IBuilderItem, chart: OutbreakDashboardChartType): void {
+    const index: number = item.chartTypes.indexOf(chart);
+    if (index < 0) {
+      item.chartTypes.push(chart);
+      item.chart.chart = chart;
+    } else if (item.chart.chart !== chart) {
+      // shown, but not in the preview: show it
+      item.chart.chart = chart;
+    } else if (item.chartTypes.length > 1 || item.cards.length) {
+      // at least one chart (or card)
+      item.chartTypes.splice(index, 1);
+      item.chart.chart = item.chartTypes[0] || chart;
+    }
+    if (index < 0) {
+      item.selected = true;
+    }
+    item.reviewed = true;
+    this.refreshPreview(true, item);
+  }
+
+  /**
+   * Remove the charts that can't show the kind of variable anymore
+   */
+  private keepAllowedCharts(item: IBuilderItem): void {
+    const allowed: OutbreakDashboardChartType[] = this.chartsOf(item);
+    item.chartTypes = item.chartTypes.filter((chart) => allowed.indexOf(chart) > -1);
+    if (allowed.indexOf(item.chart.chart) < 0) {
+      item.chart.chart = allowed[0];
+    }
+    if (item.chartTypes.indexOf(item.chart.chart) < 0 && (item.chartTypes.length || !item.cards.length)) {
+      item.chartTypes.unshift(item.chart.chart);
+    }
   }
 
   /**
@@ -609,8 +798,33 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   /**
    * Chart as saved
    */
-  private cleanChart(item: IBuilderItem): IOutbreakDashboardChart {
+  private cleanChart(
+    item: IBuilderItem,
+    chartType?: OutbreakDashboardChartType,
+    current?: IOutbreakDashboardChart
+  ): IOutbreakDashboardChart {
     const chart: IOutbreakDashboardChart = JSON.parse(JSON.stringify(item.chart));
+
+    // each chart of the variable: the same options, its own id, title & size
+    if (chartType) {
+      const id: string = current?.id || item.chartIds[chartType];
+      const saved: IOutbreakDashboardChart = (this.charts || []).find((entry) => entry.id === id);
+      chart.chart = chartType;
+      chart.id = id || (
+        Object.keys(item.chartIds).some((type) => item.chartIds[type] === item.chart.id) ?
+          OutbreakDashboardModel.newChartId() :
+          item.chart.id
+      );
+      if (saved) {
+        chart.size = saved.size;
+        chart.title = saved.title;
+      } else {
+        delete chart.title;
+        chart.size = chartType === 'pie' ?
+          'half' :
+          OutbreakDashboardModel.chartFromSuggestion(item.source.key, item.variable).size;
+      }
+    }
     if (chart.title !== undefined && !(chart.title || '').trim()) {
       delete chart.title;
     }
@@ -620,6 +834,317 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
       };
     }
     return chart;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cards
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Models of cards that can show the kind of variable of an item
+   */
+  cardsOf(item: IBuilderItem): OutbreakDashboardCardPreset[] {
+    return (this.variables?.scaleCards || {})[item.chart.scale] ||
+      OutbreakDashboardModel.SCALE_CARDS[item.chart.scale] ||
+      ['coverage', 'custom'];
+  }
+
+  /**
+   * What a custom card of an item can measure
+   */
+  metricsOf(item: IBuilderItem): OutbreakDashboardCardMetric[] {
+    return (this.variables?.scaleCardMetrics || {})[item.chart.scale] ||
+      OutbreakDashboardModel.SCALE_CARD_METRICS[item.chart.scale] ||
+      ['answered'];
+  }
+
+  /**
+   * The item has a card of a model (custom cards are added one by one)
+   */
+  hasCard(item: IBuilderItem, preset: OutbreakDashboardCardPreset): boolean {
+    return preset !== 'custom' && item.cards.some((card) => card.card?.preset === preset);
+  }
+
+  /**
+   * Show / stop showing a model of card (review)
+   */
+  toggleCard(item: IBuilderItem, preset: OutbreakDashboardCardPreset): void {
+    const current: IOutbreakDashboardChart = preset === 'custom' ?
+      undefined :
+      item.cards.find((card) => card.card?.preset === preset);
+    if (current) {
+      this.removeCard(item, current);
+      return;
+    }
+
+    const card: IOutbreakDashboardChart = OutbreakDashboardModel.newCard(item.source.key, item.variable, item.chart.scale, preset, this.variables?.scaleCardMetrics);
+    item.cards = [...item.cards, card];
+    item.selected = true;
+    item.reviewed = true;
+
+    // custom cards are built right away
+    item.editingCardId = preset === 'custom' ? card.id : item.editingCardId;
+    this.syncCards(item);
+  }
+
+  /**
+   * Remove a card of an item (review)
+   */
+  removeCard(item: IBuilderItem, card: IOutbreakDashboardChart): void {
+    item.cards = item.cards.filter((entry) => entry.id !== card.id);
+    if (item.editingCardId === card.id) {
+      item.editingCardId = undefined;
+    }
+
+    // nothing else to show: at least one chart
+    if (!item.cards.length && !item.chartTypes.length) {
+      item.chartTypes = [item.chart.chart];
+    }
+    item.reviewed = true;
+  }
+
+  /**
+   * Open / close the options of a card (review)
+   */
+  toggleEditCard(item: IBuilderItem, card: IOutbreakDashboardChart): void {
+    item.editingCardId = item.editingCardId === card.id ? undefined : card.id;
+  }
+
+  /**
+   * Card being changed (review)
+   */
+  editingCard(item: IBuilderItem): IOutbreakDashboardChart {
+    return item.editingCardId ? item.cards.find((card) => card.id === item.editingCardId) : undefined;
+  }
+
+  /**
+   * Choose the model of the card (one card)
+   */
+  selectSingleCard(item: IBuilderItem, preset: OutbreakDashboardCardPreset): void {
+    if (!preset || item.chart.card?.preset === preset) {
+      return;
+    }
+    const card: IOutbreakDashboardChart = OutbreakDashboardModel.newCard(item.source.key, item.variable, item.chart.scale, preset, this.variables?.scaleCardMetrics);
+    item.chart.card = card.card;
+    item.chart.size = card.size;
+    item.reviewed = true;
+    this.refreshPreview(true);
+  }
+
+  /**
+   * Change the options of a card
+   */
+  setCardOption(item: IBuilderItem, card: IOutbreakDashboardChart, changes: Partial<IOutbreakDashboardCard>): void {
+    const options: IOutbreakDashboardCard = Object.assign({}, card.card, changes);
+    Object.keys(options).forEach((key) => {
+      if (options[key] === undefined || options[key] === null || options[key] === '') {
+        delete options[key];
+      }
+    });
+
+    // one card: the chart of the item
+    if (this.mode === 'single') {
+      item.chart.card = options;
+      this.refreshPreview(true);
+      return;
+    }
+
+    // review: a new object, so the preview of the card is drawn again
+    item.cards = item.cards.map((entry) => entry.id === card.id ?
+      Object.assign({}, entry, {
+        card: options
+      }) :
+      entry
+    );
+    item.reviewed = true;
+  }
+
+  /**
+   * Choose / leave an answer of a card (none: the most frequent answer)
+   */
+  toggleCardValue(item: IBuilderItem, card: IOutbreakDashboardChart, value?: string): void {
+    if (value === undefined) {
+      this.setCardOption(item, card, {
+        values: undefined
+      });
+      return;
+    }
+    const values: string[] = (card.card?.values || []).slice();
+    const index: number = values.indexOf(value);
+    if (index > -1) {
+      values.splice(index, 1);
+    } else {
+      values.push(value);
+    }
+    this.setCardOption(item, card, {
+      values: values.length ? values : undefined
+    });
+  }
+
+  /**
+   * Change a limit of the alert colors
+   */
+  setCardThreshold(item: IBuilderItem, card: IOutbreakDashboardChart, limit: 'warning' | 'danger' | 'lowerIsWorse', value: any): void {
+    const thresholds = Object.assign({}, card.card?.thresholds || {});
+    if (limit === 'lowerIsWorse') {
+      thresholds.lowerIsWorse = value ? true : undefined;
+    } else {
+      const number: number = value === '' || value === null || value === undefined ? undefined : Number(value);
+      thresholds[limit] = number !== undefined && isFinite(number) ? number : undefined;
+    }
+    Object.keys(thresholds).forEach((key) => {
+      if (thresholds[key] === undefined) {
+        delete thresholds[key];
+      }
+    });
+    this.setCardOption(item, card, {
+      thresholds: thresholds.warning !== undefined || thresholds.danger !== undefined ? thresholds : undefined
+    });
+  }
+
+  /**
+   * The card shows options of the answers / display / alerts / look
+   */
+  cardHas(card: IOutbreakDashboardChart, option: 'values' | 'display' | 'top' | 'thresholds' | 'icon'): boolean {
+    const preset: OutbreakDashboardCardPreset = card?.card?.preset;
+    const metric: OutbreakDashboardCardMetric = OutbreakDashboardModel.cardMetric(card);
+    switch (option) {
+      case 'values':
+        return OutbreakDashboardModel.cardUsesValues(card);
+      case 'display':
+        return ['highlight', 'compare', 'ranking'].indexOf(preset) > -1 ||
+          (preset === 'custom' && ['count', 'percent', 'percentTotal', 'answered'].indexOf(metric) > -1);
+      case 'top':
+        return preset === 'compare' || preset === 'ranking';
+      case 'thresholds':
+        return ['percent', 'percentTotal', 'coverage'].indexOf(metric) > -1 && preset !== 'compare' && preset !== 'ranking';
+      case 'icon':
+        return preset !== 'compare' && preset !== 'ranking';
+    }
+    return false;
+  }
+
+  /**
+   * Statistics of the previews of an item
+   */
+  previewStatistics(item: IBuilderItem): IOutbreakDashboardStatistics {
+    return this.mode === 'single' ?
+      this.preview :
+      this.reviewPreviews[this.previewKey(item)]?.statistics;
+  }
+
+  /**
+   * Answers that a card can count (from the statistics of the preview)
+   */
+  cardCategories(item: IBuilderItem): IOutbreakDashboardCategory[] {
+    const statistics: IOutbreakDashboardStatistics = this.previewStatistics(item);
+    if (!statistics || statistics.variableNotFound) {
+      return [];
+    }
+    const key: string = `${item.key}|${item.chart.scale}|${item.version}|${JSON.stringify(item.chart.bins || {})}`;
+    const cached = this._categories.find((entry) => entry.key === key && entry.statistics === statistics);
+    if (cached) {
+      return cached.categories;
+    }
+    const series = OutbreakDashboardModel.buildSeries(
+      item.chart,
+      item.variable,
+      statistics,
+      (token) => this.t(token),
+      {
+        upTo: this.t('LNG_PAGE_OUTBREAK_DASHBOARD_BIN_UP_TO'),
+        between: this.t('LNG_PAGE_OUTBREAK_DASHBOARD_BIN_BETWEEN'),
+        orMore: this.t('LNG_PAGE_OUTBREAK_DASHBOARD_BIN_OR_MORE'),
+        others: this.t('LNG_PAGE_OUTBREAK_DASHBOARD_TEXT_OTHERS'),
+        dateFormat: LocalizationHelper.getDateDisplayFormat()
+      }
+    );
+    const categories: IOutbreakDashboardCategory[] = (series?.categories || [])
+      .filter((category) => category.count > 0 && category.key !== '__others__')
+      .slice(0, 40);
+    this._categories = [{
+      key,
+      statistics,
+      categories
+    }, ...this._categories.filter((entry) => entry.key !== key).slice(0, 30)];
+    return categories;
+  }
+
+  /**
+   * Card shown in the gallery for a model (the card of the item when it has one)
+   */
+  galleryCard(item: IBuilderItem, preset: OutbreakDashboardCardPreset): IOutbreakDashboardChart {
+    if (this.mode === 'single' && item.chart.card?.preset === preset) {
+      return this.singlePreviewCard(item);
+    }
+    const existing: IOutbreakDashboardChart = this.mode === 'create' && preset !== 'custom' ?
+      item.cards.find((card) => card.card?.preset === preset) :
+      undefined;
+    if (existing) {
+      return existing;
+    }
+    const key: string = `${item.key}|${preset}|${item.chart.scale}|${item.version}`;
+    if (!this._galleryCards[key]) {
+      const card: IOutbreakDashboardChart = OutbreakDashboardModel.newCard(item.source.key, item.variable, item.chart.scale, preset, this.variables?.scaleCardMetrics);
+      this.copySharedOptions(item, card);
+      this._galleryCards[key] = card;
+    }
+    return this._galleryCards[key];
+  }
+
+  /**
+   * Card of the single item for the previews (a copy that changes only when the card changes)
+   */
+  singlePreviewCard(item: IBuilderItem): IOutbreakDashboardChart {
+    const json: string = JSON.stringify(item.chart);
+    if (json !== this._singlePreviewJson) {
+      this._singlePreviewJson = json;
+      this._singlePreviewCard = JSON.parse(json);
+    }
+    return this._singlePreviewCard;
+  }
+
+  /**
+   * Label of a model / metric / display of card
+   */
+  cardText(prefix: string, value: string): string {
+    return this.t(`LNG_PAGE_OUTBREAK_DASHBOARD_CARD_${prefix}${(value || '').replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase()}`);
+  }
+
+  /**
+   * Options shared by the charts & cards of a variable (kind of variable, order, ranges, dates)
+   */
+  private copySharedOptions(item: IBuilderItem, card: IOutbreakDashboardChart): void {
+    card.scale = item.chart.scale;
+    ['order', 'bins', 'dateGroup'].forEach((option) => {
+      if (item.chart[option] !== undefined) {
+        card[option] = JSON.parse(JSON.stringify(item.chart[option]));
+      } else {
+        delete card[option];
+      }
+    });
+  }
+
+  /**
+   * The cards of an item follow the options of the variable
+   */
+  private syncCards(item: IBuilderItem): void {
+    item.version++;
+    item.cards = item.cards.map((card) => {
+      const copy: IOutbreakDashboardChart = JSON.parse(JSON.stringify(card));
+      this.copySharedOptions(item, copy);
+      return copy;
+    });
+  }
+
+  /**
+   * Card as saved
+   */
+  private cleanCard(item: IBuilderItem, card: IOutbreakDashboardChart): IOutbreakDashboardChart {
+    const result: IOutbreakDashboardChart = JSON.parse(JSON.stringify(card));
+    this.copySharedOptions(item, result);
+    result.chart = 'card';
+    return result;
   }
 
   // ---------------------------------------------------------------------------
@@ -705,6 +1230,21 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
     if (this.editChart && this.editChart.source === source.key && this.editChart.variable === variable.variable) {
       item.chart = JSON.parse(JSON.stringify(this.editChart));
       item.edgesText = (item.chart.bins?.edges || []).join(', ');
+    } else if (this.kind === 'card') {
+      // new card: the first model that can show the variable
+      const card: IOutbreakDashboardChart = OutbreakDashboardModel.newCard(
+        source.key,
+        variable,
+        item.chart.scale,
+        this.cardsOf(item)[0],
+        this.variables?.scaleCardMetrics
+      );
+      ['order', 'bins', 'dateGroup'].forEach((option) => {
+        if (item.chart[option] !== undefined) {
+          card[option] = item.chart[option];
+        }
+      });
+      item.chart = card;
     }
     item.expanded = true;
     this.singleItem = item;
@@ -717,6 +1257,9 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   refreshPreview(lookOnly: boolean = false, item?: IBuilderItem): void {
     // review of the whole dashboard: preview of the variable being adjusted
     if (this.mode === 'create') {
+      if (item) {
+        this.syncCards(item);
+      }
       if (item && item.expanded) {
         this.refreshReviewPreview(item);
       }

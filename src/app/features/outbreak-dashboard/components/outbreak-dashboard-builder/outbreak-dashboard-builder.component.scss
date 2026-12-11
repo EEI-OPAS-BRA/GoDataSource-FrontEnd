@@ -494,6 +494,12 @@
   }
 }
 
+// more than one chart chosen: the one in the preview
+.gd-odb-chip-preview {
+  outline: 2px solid rgba(var(--gd-primary-rgb), 0.45);
+  outline-offset: 2px;
+}
+
 .gd-odb-hint {
   color: var(--gd-secondary);
   font-size: 1.25rem;
@@ -850,4 +856,294 @@
   .mat-slide-toggle.mat-checked .mat-slide-toggle-thumb {
     background-color: var(--gd-primary) !important;
   }
+}
+
+/* Cards (numbers in evidence) */
+.gd-odb-cards-help {
+  color: var(--gd-secondary);
+  display: block;
+  font-size: 1.2rem;
+  margin: -0.2rem 0 0.8rem;
+}
+
+.gd-odb-card-gallery {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+}
+
+.gd-odb-card-tile {
+  background: var(--gd-background);
+  border: 1px solid rgba(var(--gd-secondary-rgb), 0.3);
+  border-radius: 1.2rem;
+  color: var(--gd-text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 1rem 1.1rem 1.1rem;
+  text-align: left;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+
+  &:hover {
+    border-color: rgba(var(--gd-primary-rgb), 0.6);
+    box-shadow: 0 6px 18px rgba(var(--gd-primary-rgb), 0.12);
+    transform: translateY(-1px);
+  }
+
+  > small {
+    color: var(--gd-secondary);
+    font-size: 1.1rem;
+    line-height: 1.3;
+    min-height: 2.9rem;
+  }
+}
+
+.gd-odb-card-tile-head {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+
+  mat-icon {
+    color: var(--gd-secondary);
+    font-size: 1.9rem;
+    height: 1.9rem;
+    width: 1.9rem;
+  }
+
+  strong {
+    font-size: 1.3rem;
+  }
+}
+
+.gd-odb-card-tile-preview {
+  border-top: 1px dashed rgba(var(--gd-secondary-rgb), 0.3);
+  display: block;
+  margin-top: 0.4rem;
+  min-height: 6.4rem;
+  padding-top: 0.8rem;
+  pointer-events: none;
+}
+
+.gd-odb-card-tile-active {
+  background: rgba(var(--gd-primary-rgb), 0.05);
+  border-color: var(--gd-primary);
+  box-shadow: 0 0 0 1px var(--gd-primary), 0 6px 18px rgba(var(--gd-primary-rgb), 0.14);
+
+  .gd-odb-card-tile-head mat-icon {
+    color: var(--gd-primary);
+  }
+}
+
+.gd-odb-card-tile-custom {
+  border-style: dashed;
+
+  .gd-odb-card-tile-head mat-icon {
+    color: var(--gd-primary);
+  }
+}
+
+/* Cards of the variable */
+.gd-odb-chosen-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1.2rem;
+}
+
+.gd-odb-chosen-card {
+  align-items: center;
+  background: rgba(var(--gd-secondary-rgb), 0.06);
+  border: 1px solid transparent;
+  border-radius: 1rem;
+  display: flex;
+  gap: 0.8rem;
+  padding: 0.2rem 0.4rem 0.2rem 1rem;
+
+  > mat-icon {
+    color: var(--gd-primary);
+  }
+
+  button mat-icon {
+    font-size: 1.8rem;
+    height: 1.8rem;
+    width: 1.8rem;
+  }
+}
+
+.gd-odb-chosen-card-name {
+  flex: 1 1 auto;
+  font-size: 1.3rem;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gd-odb-chosen-card-open {
+  background: rgba(var(--gd-primary-rgb), 0.06);
+  border-color: rgba(var(--gd-primary-rgb), 0.35);
+}
+
+/* Options of a card */
+.gd-odb-card-editor {
+  border: 1px solid rgba(var(--gd-primary-rgb), 0.25);
+  border-radius: 1.2rem;
+  display: grid;
+  gap: 1.6rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  margin-top: 1rem;
+  padding: 1.4rem;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.gd-odb-card-editor-single {
+  border: none;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+
+.gd-odb-card-editor-preview {
+  align-self: start;
+  background: var(--gd-background);
+  border: 1px solid rgba(var(--gd-secondary-rgb), 0.25);
+  border-radius: 1.2rem;
+  box-shadow: 0 8px 24px rgba(var(--gd-primary-rgb), 0.08);
+  padding: 1.6rem;
+  position: sticky;
+  top: 1rem;
+}
+
+.gd-odb-card-editor-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  min-width: 0;
+}
+
+.gd-odb-card-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  > label {
+    color: var(--gd-secondary);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+.gd-odb-card-help {
+  color: var(--gd-secondary);
+  font-size: 1.1rem;
+}
+
+.gd-odb-chip-count {
+  background: rgba(var(--gd-secondary-rgb), 0.15);
+  border-radius: 0.8rem;
+  font-size: 1rem;
+  margin-left: 0.4rem;
+  padding: 0 0.5rem;
+
+  .gd-odb-chip-active & {
+    background: rgba(255, 255, 255, 0.25);
+  }
+}
+
+.gd-odb-card-label {
+  width: 100%;
+}
+
+.gd-odb-card-thresholds {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.2rem;
+
+  mat-form-field {
+    width: 13rem;
+  }
+}
+
+.gd-odb-card-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.gd-odb-card-icon {
+  align-items: center;
+  background: transparent;
+  border: 1px solid rgba(var(--gd-secondary-rgb), 0.25);
+  border-radius: 0.8rem;
+  color: var(--gd-secondary);
+  cursor: pointer;
+  display: flex;
+  height: 3.4rem;
+  justify-content: center;
+  padding: 0;
+  width: 3.4rem;
+
+  &:hover {
+    border-color: var(--gd-primary);
+    color: var(--gd-primary);
+  }
+
+  mat-icon {
+    font-size: 2rem;
+    height: 2rem;
+    width: 2rem;
+  }
+}
+
+.gd-odb-card-icon-active {
+  background: var(--gd-primary);
+  border-color: var(--gd-primary);
+  color: #FFFFFF;
+
+  &:hover {
+    color: #FFFFFF;
+  }
+}
+
+.gd-odb-card-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+
+.gd-odb-card-color {
+  align-items: center;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  color: #FFFFFF;
+  cursor: pointer;
+  display: flex;
+  height: 3rem;
+  justify-content: center;
+  padding: 0;
+  transition: transform 0.15s ease;
+  width: 3rem;
+
+  &:hover {
+    transform: scale(1.1);
+  }
+
+  mat-icon {
+    font-size: 1.8rem;
+    height: 1.8rem;
+    width: 1.8rem;
+  }
+}
+
+.gd-odb-card-color-active {
+  box-shadow: 0 0 0 2px var(--gd-background), 0 0 0 4px rgba(var(--gd-text-rgb, 0, 0, 0), 0.35);
 }
