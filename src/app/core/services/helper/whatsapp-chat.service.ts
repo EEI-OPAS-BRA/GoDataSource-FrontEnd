@@ -34,6 +34,13 @@ export class WhatsappChatService {
   // default country code used when the saved phone doesn't have one ( Brazil )
   static readonly DEFAULT_COUNTRY_CODE: string = '55';
 
+  // image sent together with the message
+  static readonly IMAGE_ACCEPTED_TYPES: string[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+  static readonly IMAGE_MAX_FILE_BYTES: number = 10 * 1024 * 1024;
+  static readonly IMAGE_MAX_SIZE: number = 1600;
+  // keep the saved image well below the api limit ( 5 MB )
+  static readonly IMAGE_MAX_DATA_URL_LENGTH: number = 3 * 1024 * 1024;
+
   // open requests
   private _open$: Subject<IWhatsappChatRecipient> = new Subject<IWhatsappChatRecipient>();
 
@@ -162,6 +169,169 @@ export class WhatsappChatService {
     const top: number = availTop;
 
     return `popup=yes,width=${width},height=${height},left=${left},top=${top}`;
+  }
+
+  /**
+   * Ask the user for an image file ( png, jpeg, gif or webp )
+   * - resolves with undefined if the user closes the file dialog without choosing a file
+   */
+  static selectImageFile(): Promise<File | undefined> {
+    return new Promise<File | undefined>((resolve) => {
+      const input: HTMLInputElement = document.createElement('input');
+      input.type = 'file';
+      input.accept = WhatsappChatService.IMAGE_ACCEPTED_TYPES.join(',');
+      input.addEventListener('change', () => {
+        resolve(input.files && input.files.length > 0 ? input.files[0] : undefined);
+      });
+      input.addEventListener('cancel', () => {
+        resolve(undefined);
+      });
+      input.click();
+    });
+  }
+
+  /**
+   * Reduce an image file and return it as a data url ( saved on the message )
+   * - at most IMAGE_MAX_SIZE px on the largest side
+   * - png images stay png ( transparency ) unless they get too big, the others become jpeg
+   * - rejects if the file isn't a supported image
+   */
+  static prepareImage(file: File): Promise<string> {
+    // supported file ?
+    if (
+      !file ||
+      !WhatsappChatService.IMAGE_ACCEPTED_TYPES.includes(file.type) ||
+      file.size > WhatsappChatService.IMAGE_MAX_FILE_BYTES
+    ) {
+      return Promise.reject(new Error('invalid image'));
+    }
+
+    // load & reduce
+    const objectUrl: string = URL.createObjectURL(file);
+    return WhatsappChatService.loadImage(objectUrl)
+      .then((image) => {
+        // determine size
+        const scale: number = Math.min(
+          1,
+          WhatsappChatService.IMAGE_MAX_SIZE / Math.max(image.naturalWidth, image.naturalHeight)
+        );
+        const width: number = Math.max(1, Math.round(image.naturalWidth * scale));
+        const height: number = Math.max(1, Math.round(image.naturalHeight * scale));
+
+        // png - keep transparency
+        if (file.type === 'image/png') {
+          const png: string = WhatsappChatService.drawImage(image, width, height, false).toDataURL('image/png');
+          if (png.length <= WhatsappChatService.IMAGE_MAX_DATA_URL_LENGTH) {
+            return png;
+          }
+        }
+
+        // jpeg ( white background instead of transparency )
+        return WhatsappChatService.drawImage(image, width, height, true).toDataURL('image/jpeg', 0.85);
+      })
+      .finally(() => {
+        URL.revokeObjectURL(objectUrl);
+      });
+  }
+
+  /**
+   * Convert an image data url to a png blob ( the only image type browsers copy to the clipboard )
+   */
+  static imageToPngBlob(dataUrl: string): Promise<Blob> {
+    return WhatsappChatService.loadImage(dataUrl)
+      .then((image) => {
+        const canvas: HTMLCanvasElement = WhatsappChatService.drawImage(
+          image,
+          image.naturalWidth,
+          image.naturalHeight,
+          false
+        );
+        return new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob((blob) => {
+            if (blob) {
+              resolve(blob);
+            } else {
+              reject(new Error('unable to convert image'));
+            }
+          }, 'image/png');
+        });
+      });
+  }
+
+  /**
+   * Copy a png image to the clipboard
+   */
+  static copyImageToClipboard(pngBlob: Blob): Promise<void> {
+    // not supported ?
+    const clipboardItemClass: any = (window as any).ClipboardItem;
+    if (
+      !pngBlob ||
+      !clipboardItemClass ||
+      !navigator.clipboard ||
+      !navigator.clipboard.write
+    ) {
+      return Promise.reject(new Error('clipboard not supported'));
+    }
+
+    // copy
+    return navigator.clipboard.write([
+      new clipboardItemClass({
+        'image/png': pngBlob
+      })
+    ]);
+  }
+
+  /**
+   * File name used when downloading the image
+   */
+  static imageFileName(dataUrl: string): string {
+    const match = /^data:image\/(png|jpeg|gif|webp);/.exec(dataUrl || '');
+    const extension: string = match ?
+      (match[1] === 'jpeg' ? 'jpg' : match[1]) :
+      'png';
+    return `imagem.${extension}`;
+  }
+
+  /**
+   * Load an image
+   */
+  private static loadImage(src: string): Promise<HTMLImageElement> {
+    return new Promise<HTMLImageElement>((resolve, reject) => {
+      const image: HTMLImageElement = new Image();
+      image.onload = () => {
+        if (
+          image.naturalWidth > 0 &&
+          image.naturalHeight > 0
+        ) {
+          resolve(image);
+        } else {
+          reject(new Error('invalid image'));
+        }
+      };
+      image.onerror = () => reject(new Error('invalid image'));
+      image.src = src;
+    });
+  }
+
+  /**
+   * Draw an image on a new canvas
+   */
+  private static drawImage(
+    image: HTMLImageElement,
+    width: number,
+    height: number,
+    whiteBackground: boolean
+  ): HTMLCanvasElement {
+    const canvas: HTMLCanvasElement = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context: CanvasRenderingContext2D = canvas.getContext('2d');
+    if (whiteBackground) {
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, width, height);
+    }
+    context.drawImage(image, 0, 0, width, height);
+    return canvas;
   }
 
   /**

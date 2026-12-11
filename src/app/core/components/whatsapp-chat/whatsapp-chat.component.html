@@ -97,6 +97,30 @@
       <div
         class="gd-whatsapp-chat-conversation">
         <div
+          *ngIf="image"
+          class="gd-whatsapp-chat-conversation-bubble gd-whatsapp-chat-conversation-bubble-image">
+          <img
+            [src]="image"
+            alt="" />
+          <div
+            class="gd-whatsapp-chat-conversation-bubble-image-actions">
+            <button
+              type="button"
+              mat-icon-button
+              [matTooltip]="'LNG_WHATSAPP_CHAT_BUTTON_COPY_IMAGE' | translate"
+              (click)="copyImage()">
+              <mat-icon>content_copy</mat-icon>
+            </button>
+            <a
+              mat-icon-button
+              [href]="image"
+              [download]="imageFileName"
+              [matTooltip]="'LNG_WHATSAPP_CHAT_BUTTON_DOWNLOAD_IMAGE' | translate">
+              <mat-icon>download</mat-icon>
+            </a>
+          </div>
+        </div>
+        <div
           *ngIf="message?.trim()"
           class="gd-whatsapp-chat-conversation-bubble">{{message}}</div>
       </div>
@@ -121,6 +145,9 @@
       </div>
       <div
         class="gd-whatsapp-chat-hint">{{'LNG_WHATSAPP_CHAT_HINT' | translate}}</div>
+      <div
+        *ngIf="image"
+        class="gd-whatsapp-chat-hint gd-whatsapp-chat-hint-image">{{'LNG_WHATSAPP_CHAT_IMAGE_HINT' | translate}}</div>
 
     </ng-template>
   </ng-container>

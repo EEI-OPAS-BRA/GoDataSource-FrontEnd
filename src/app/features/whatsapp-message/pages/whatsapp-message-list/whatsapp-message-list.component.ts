@@ -13,6 +13,8 @@ import { DialogV2Service } from '../../../../core/services/helper/dialog-v2.serv
 import { I18nService } from '../../../../core/services/helper/i18n.service';
 import { ListHelperService } from '../../../../core/services/helper/list-helper.service';
 import { ToastV2Service } from '../../../../core/services/helper/toast-v2.service';
+import { WhatsappChatService } from '../../../../core/services/helper/whatsapp-chat.service';
+import { RequestQueryBuilder } from '../../../../core/helperClasses/request-query-builder';
 import { IResolverV2ResponseModel } from '../../../../core/services/resolvers/data/models/resolver-response.model';
 import { IV2BottomDialogConfigButtonType } from '../../../../shared/components-v2/app-bottom-dialog-v2/models/bottom-dialog-config.model';
 import { V2ActionType } from '../../../../shared/components-v2/app-list-table-v2/models/action.model';
@@ -20,6 +22,8 @@ import { IV2Column, IV2ColumnPinned, V2ColumnFormat } from '../../../../shared/c
 import { V2FilterTextType, V2FilterType } from '../../../../shared/components-v2/app-list-table-v2/models/filter.model';
 import {
   IV2SideDialogConfigButtonType,
+  IV2SideDialogConfigInputButton,
+  IV2SideDialogConfigInputHTML,
   IV2SideDialogConfigInputSingleDropdown,
   IV2SideDialogConfigInputText,
   IV2SideDialogConfigInputTextarea,
@@ -95,7 +99,7 @@ export class WhatsappMessageListComponent
           iconTooltip: 'LNG_PAGE_LIST_WHATSAPP_MESSAGES_ACTION_MODIFY',
           action: {
             click: (item: WhatsappMessageModel) => {
-              this.openCreateModifyDialog(item);
+              this.loadAndOpenModifyDialog(item);
             }
           },
           visible: (): boolean => WhatsappMessageModel.canModify(this.authUser)
@@ -232,6 +236,19 @@ export class WhatsappMessageListComponent
         label: 'LNG_WHATSAPP_MESSAGE_FIELD_LABEL_MESSAGE'
       },
       {
+        field: 'imageEnabled',
+        label: 'LNG_WHATSAPP_MESSAGE_FIELD_LABEL_IMAGE_ENABLED',
+        sortable: true,
+        format: {
+          type: V2ColumnFormat.BOOLEAN
+        },
+        filter: {
+          type: V2FilterType.BOOLEAN,
+          value: '',
+          defaultValue: ''
+        }
+      },
+      {
         field: 'active',
         label: 'LNG_WHATSAPP_MESSAGE_FIELD_LABEL_ACTIVE',
         sortable: true,
@@ -335,6 +352,7 @@ export class WhatsappMessageListComponent
       'title',
       'message',
       'appliesTo',
+      'imageEnabled',
       'active',
       'createdAt'
     ];
@@ -407,11 +425,58 @@ export class WhatsappMessageListComponent
   }
 
   /**
+   * Load the full message ( with image ) and open the modify dialog
+   */
+  private loadAndOpenModifyDialog(item: WhatsappMessageModel): void {
+    // show loading
+    const loading = this.dialogV2Service.showLoadingDialog();
+
+    // retrieve message
+    const qb = new RequestQueryBuilder();
+    qb.filter.byEquality('id', item.id);
+    qb.limit(1);
+    this.whatsappMessageDataService
+      .getWhatsappMessagesList(qb)
+      .pipe(
+        catchError((err) => {
+          this.toastV2Service.error(err);
+          loading.close();
+          return throwError(err);
+        })
+      )
+      .subscribe((messages) => {
+        loading.close();
+        this.openCreateModifyDialog(messages[0] || item);
+      });
+  }
+
+  /**
+   * Image preview html ( create / modify dialog )
+   */
+  private imagePreviewHtml(image: string): string {
+    return image ?
+      `<img src="${image}" alt="" style="display: block; max-width: 100%; max-height: 16rem; border-radius: 0.4rem; border: 1px solid rgba(0, 0, 0, 0.12);" />` :
+      `<i>${this.i18nService.instant('LNG_WHATSAPP_MESSAGE_NO_IMAGE')}</i>`;
+  }
+
+  /**
    * Open create / modify dialog
    */
   private openCreateModifyDialog(item?: WhatsappMessageModel): void {
     const isModify: boolean = !!item;
     const outbreakOptions = (this.activatedRoute.snapshot.data.outbreak as IResolverV2ResponseModel<OutbreakModel>).options;
+
+    // image sent together with the message
+    let image: string = item?.image;
+    let imageChanged: boolean = false;
+    const setImage = (value: string, handler): void => {
+      image = value;
+      imageChanged = true;
+      (handler.data.map.imagePreview as IV2SideDialogConfigInputHTML).placeholder = this.imagePreviewHtml(image);
+      (handler.data.map.imageSelect as IV2SideDialogConfigInputButton).placeholder = image ?
+        'LNG_WHATSAPP_MESSAGE_BUTTON_CHANGE_IMAGE' :
+        'LNG_WHATSAPP_MESSAGE_BUTTON_SELECT_IMAGE';
+    };
 
     this.dialogV2Service
       .showSideDialog({
@@ -469,6 +534,73 @@ export class WhatsappMessageListComponent
             placeholder: this.i18nService.instant('LNG_WHATSAPP_MESSAGE_FIELD_LABEL_MESSAGE_DESCRIPTION')
           },
           {
+            type: V2SideDialogConfigInputType.DIVIDER,
+            placeholder: 'LNG_WHATSAPP_MESSAGE_FIELD_LABEL_IMAGE'
+          },
+          {
+            type: V2SideDialogConfigInputType.TOGGLE_CHECKBOX,
+            name: 'imageEnabled',
+            placeholder: 'LNG_WHATSAPP_MESSAGE_FIELD_LABEL_IMAGE_ENABLED',
+            value: item ? item.imageEnabled : false
+          },
+          {
+            type: V2SideDialogConfigInputType.HTML,
+            name: 'imagePreview',
+            placeholder: this.imagePreviewHtml(image)
+          },
+          {
+            type: V2SideDialogConfigInputType.BUTTON,
+            name: 'imageSelect',
+            placeholder: image ?
+              'LNG_WHATSAPP_MESSAGE_BUTTON_CHANGE_IMAGE' :
+              'LNG_WHATSAPP_MESSAGE_BUTTON_SELECT_IMAGE',
+            icon: 'image',
+            color: 'secondary',
+            click: (_data, handler): void => {
+              WhatsappChatService.selectImageFile()
+                .then((file) => {
+                  // nothing selected ?
+                  if (!file) {
+                    return;
+                  }
+
+                  // reduce & show
+                  return WhatsappChatService.prepareImage(file)
+                    .then((dataUrl) => {
+                      setImage(dataUrl, handler);
+
+                      // selecting an image turns on sending it
+                      (handler.data.map.imageEnabled as IV2SideDialogConfigInputToggleCheckbox).value = true;
+                      handler.detectChanges();
+                    })
+                    .catch(() => {
+                      this.toastV2Service.notice('LNG_WHATSAPP_MESSAGE_INVALID_IMAGE');
+                    });
+                });
+            }
+          },
+          {
+            type: V2SideDialogConfigInputType.BUTTON,
+            name: 'imageRemove',
+            placeholder: 'LNG_WHATSAPP_MESSAGE_BUTTON_REMOVE_IMAGE',
+            icon: 'delete',
+            color: 'text',
+            visible: (): boolean => !!image,
+            click: (_data, handler): void => {
+              setImage(undefined, handler);
+              (handler.data.map.imageEnabled as IV2SideDialogConfigInputToggleCheckbox).value = false;
+              handler.detectChanges();
+            }
+          },
+          {
+            type: V2SideDialogConfigInputType.HTML,
+            name: 'imageDescription',
+            placeholder: this.i18nService.instant('LNG_WHATSAPP_MESSAGE_FIELD_LABEL_IMAGE_DESCRIPTION')
+          },
+          {
+            type: V2SideDialogConfigInputType.DIVIDER
+          },
+          {
             type: V2SideDialogConfigInputType.TOGGLE_CHECKBOX,
             name: 'active',
             placeholder: 'LNG_WHATSAPP_MESSAGE_FIELD_LABEL_ACTIVE',
@@ -503,8 +635,26 @@ export class WhatsappMessageListComponent
           title: (response.data.map.title as IV2SideDialogConfigInputText).value,
           appliesTo: (response.data.map.appliesTo as IV2SideDialogConfigInputSingleDropdown).value,
           message: (response.data.map.message as IV2SideDialogConfigInputTextarea).value,
-          active: (response.data.map.active as IV2SideDialogConfigInputToggleCheckbox).value
+          active: (response.data.map.active as IV2SideDialogConfigInputToggleCheckbox).value,
+          imageEnabled: (response.data.map.imageEnabled as IV2SideDialogConfigInputToggleCheckbox).value
         };
+
+        // send image turned on without image ?
+        if (
+          data.imageEnabled &&
+          !image
+        ) {
+          this.toastV2Service.notice('LNG_WHATSAPP_MESSAGE_IMAGE_ENABLED_WITHOUT_IMAGE');
+          return;
+        }
+
+        // image changed ( or new message ) ?
+        if (
+          imageChanged ||
+          !isModify
+        ) {
+          data.image = image || null;
+        }
 
         // show loading
         response.handler.loading.show();

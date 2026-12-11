@@ -15,6 +15,10 @@ export class WhatsappMessageModel
   appliesTo: string;
   active: boolean;
 
+  // image sent together with the message ( data url )
+  image: string;
+  imageEnabled: boolean;
+
   // UI state only - not persisted
   loading?: boolean;
 
@@ -42,6 +46,8 @@ export class WhatsappMessageModel
     this.message = _.get(data, 'message');
     this.appliesTo = _.get(data, 'appliesTo') || Constants.WHATSAPP_MESSAGE_APPLIES_TO.ALL.value;
     this.active = _.get(data, 'active', true);
+    this.image = _.get(data, 'image');
+    this.imageEnabled = !!_.get(data, 'imageEnabled');
   }
 
   /**
@@ -52,4 +58,12 @@ export class WhatsappMessageModel
   canCreate(user: UserModel): boolean { return WhatsappMessageModel.canCreate(user); }
   canModify(user: UserModel): boolean { return WhatsappMessageModel.canModify(user); }
   canDelete(user: UserModel): boolean { return WhatsappMessageModel.canDelete(user); }
+
+  /**
+   * Image sent together with the message ?
+   */
+  get sendsImage(): boolean {
+    return this.imageEnabled &&
+      !!this.image;
+  }
 }
