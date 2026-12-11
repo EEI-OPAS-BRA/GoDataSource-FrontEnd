@@ -1,0 +1,278 @@
+.gd-import-treatment {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+
+  .gd-import-treatment-panel {
+    background: #fff;
+    border: 1px solid var(--gd-border-color, #dce4e5);
+    border-radius: 0.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    padding: 2rem 2.2rem;
+
+    .gd-import-treatment-panel-title {
+      font-size: 1.8rem;
+      font-weight: 600;
+    }
+  }
+
+  .gd-import-treatment-template-card {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.6rem;
+    justify-content: space-between;
+
+    .gd-import-treatment-template-card-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .gd-import-treatment-template-card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+    }
+  }
+
+  .gd-import-treatment-description {
+    color: var(--gd-text-secondary, #6c7b83);
+  }
+
+  .gd-import-treatment-header {
+    align-items: flex-start;
+    display: flex;
+    gap: 1.6rem;
+    justify-content: space-between;
+
+    .gd-import-treatment-title {
+      font-size: 1.8rem;
+      font-weight: 600;
+    }
+
+    .gd-import-treatment-description {
+      color: var(--gd-text-secondary, #6c7b83);
+      margin-top: 0.4rem;
+    }
+  }
+
+  .gd-import-treatment-note {
+    background: #e8f5f3;
+    border-left: 3px solid var(--gd-primary, #087f83);
+    color: #356366;
+    padding: 1rem 1.2rem;
+  }
+
+  .gd-import-treatment-template {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.2rem;
+
+    .gd-import-treatment-template-select {
+      flex: 1 1 32rem;
+      max-width: 50rem;
+    }
+
+    .gd-import-treatment-template-actions {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+    }
+  }
+
+  // remove material bottom space so the fields align with the buttons
+  ::ng-deep .mat-form-field-wrapper {
+    padding-bottom: 0;
+  }
+
+  .gd-import-treatment-file {
+    align-items: center;
+    border: 1px solid var(--gd-border-color, #dce4e5);
+    border-radius: 0.6rem;
+    display: flex;
+    gap: 1.2rem;
+    padding: 1rem 1.2rem;
+
+    .gd-import-treatment-file-icon {
+      color: var(--gd-primary, #087f83);
+    }
+
+    .gd-import-treatment-file-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .gd-import-treatment-file-name {
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .gd-import-treatment-file-details {
+      color: var(--gd-text-secondary, #6c7b83);
+      font-size: 1.2rem;
+    }
+
+    .gd-import-treatment-file-encoding {
+      width: 22rem;
+    }
+  }
+
+  .gd-import-treatment-section-header {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: space-between;
+    margin-top: 0.4rem;
+
+    .gd-import-treatment-section-title {
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    .gd-import-treatment-section-actions {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+    }
+  }
+
+  .gd-import-treatment-table-wrapper {
+    border: 1px solid var(--gd-border-color, #dce4e5);
+    border-radius: 0.4rem;
+    max-height: 42rem;
+    overflow: auto;
+
+    &.gd-import-treatment-table-wrapper-preview,
+    &.gd-import-treatment-table-wrapper-issues {
+      max-height: 36rem;
+    }
+  }
+
+  .gd-import-treatment-table {
+    border-collapse: collapse;
+    text-align: left;
+    width: 100%;
+
+    th {
+      background: #f4f7f7;
+      color: #576970;
+      font-size: 1.2rem;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      white-space: nowrap;
+      z-index: 1;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid #e7eded;
+      padding: 0.6rem 1rem;
+    }
+
+    td {
+      font-size: 1.3rem;
+      white-space: nowrap;
+    }
+
+    td.gd-import-treatment-wrap {
+      max-width: 36rem;
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tr.gd-import-treatment-table-row-off td {
+      opacity: 0.5;
+    }
+
+    .gd-import-treatment-table-actions {
+      text-align: right;
+    }
+
+    &.gd-import-treatment-table-preview td {
+      max-width: 28rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .gd-import-treatment-rule-name {
+    font-weight: 600;
+  }
+
+  .gd-import-treatment-dictionary {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 0.4rem;
+  }
+
+  .gd-import-treatment-pill {
+    background: #e8f5f3;
+    border-radius: 1.2rem;
+    color: #176368;
+    font-size: 1.1rem;
+    padding: 0.3rem 0.8rem;
+    white-space: nowrap;
+
+    &.gd-import-treatment-pill-warn {
+      background: #fff4df;
+      color: #a66b16;
+    }
+  }
+
+  .gd-import-treatment-stats {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    .gd-import-treatment-stat {
+      border: 1px solid var(--gd-border-color, #dce4e5);
+      border-radius: 0.6rem;
+      color: var(--gd-text-secondary, #6c7b83);
+      padding: 1rem 1.2rem;
+
+      strong {
+        color: #176368;
+        display: block;
+        font-size: 2.2rem;
+        margin-top: 0.4rem;
+      }
+
+      &.gd-import-treatment-stat-warn strong {
+        color: #a66b16;
+      }
+    }
+  }
+
+  .gd-import-treatment-muted {
+    color: var(--gd-text-secondary, #6c7b83);
+    font-size: 1.2rem;
+  }
+
+  .gd-import-treatment-empty {
+    color: var(--gd-text-secondary, #6c7b83);
+    padding: 1.6rem;
+    text-align: center;
+  }
+
+  .gd-import-treatment-error {
+    color: var(--gd-danger, #9d4444);
+  }
+
+  .gd-import-treatment-danger {
+    color: var(--gd-danger, #9d4444);
+  }
+}

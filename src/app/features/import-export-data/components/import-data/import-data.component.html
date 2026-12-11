@@ -23,6 +23,33 @@
 <div
     fxLayout="column">
 
+    <!-- Wizard steps ( only when treatments are enabled ) -->
+    <div
+        *ngIf="enableTreatments"
+        class="import-data-wizard">
+        <div
+            class="import-data-wizard-description">
+            {{ 'LNG_IMPORT_TREATMENT_WIZARD_DESCRIPTION' | translate }}
+        </div>
+        <div
+            class="import-data-wizard-steps">
+            <button
+                *ngFor="let wizardStepItem of wizardSteps; let wizardStepIndex = index"
+                type="button"
+                class="import-data-wizard-step"
+                [class.import-data-wizard-step-active]="wizardStep === wizardStepIndex + 1"
+                [class.import-data-wizard-step-done]="wizardStep > wizardStepIndex + 1"
+                [disabled]="!canGoToStep(wizardStepIndex + 1)"
+                (click)="goToStep(wizardStepIndex + 1)">
+                <span
+                    class="import-data-wizard-step-number">
+                    {{ wizardStep > wizardStepIndex + 1 ? '✓' : wizardStepIndex + 1 }}
+                </span>
+                <span>{{ wizardStepItem | translate }}</span>
+            </button>
+        </div>
+    </div>
+
     <!-- Uploading / Saving data -->
     <div
         *ngIf="displayLoading"
@@ -49,6 +76,15 @@
         *ngIf="!displayLoading && !importableObject && !failedPreValidation"
         fxLayout="column" fxLayoutGap="1.6rem"
         class="import-data">
+        <div
+            *ngIf="!enableTreatments || treatmentStep === 1"
+            fxLayout="column" fxLayoutGap="1.6rem"
+            [class.import-data-wizard-panel]="enableTreatments">
+        <div
+            *ngIf="enableTreatments"
+            class="import-data-wizard-panel-title">
+            {{ 'LNG_IMPORT_TREATMENT_WIZARD_FILE_TITLE' | translate }}
+        </div>
         <div fxLayout="column">
             <input
                 hidden
@@ -108,6 +144,7 @@
                 </app-form-input-v2>
 
                 <button
+                    *ngIf="!enableTreatments"
                     mat-flat-button
                     color="primary"
                     [disabled]="!uploader || uploader.queue.length < 1"
@@ -116,6 +153,38 @@
                     {{ (isOneStep ? 'LNG_PAGE_IMPORT_DATA_BUTTON_IMPORT_FILE' : 'LNG_PAGE_IMPORT_DATA_BUTTON_UPLOAD_FILE') | translate }}
                 </button>
             </div>
+        </div>
+        </div>
+
+        <!-- Data treatments ( before upload ) -->
+        <app-import-data-treatment
+            *ngIf="enableTreatments"
+            [mappingKey]="savedImportPage"
+            [step]="treatmentStep"
+            [file]="uploader?.queue.length > 0 ? uploader.queue[0]._file : undefined"
+            (goToTreatments)="goToStep(2)">
+        </app-import-data-treatment>
+
+        <!-- Wizard footer -->
+        <div
+            *ngIf="enableTreatments"
+            class="import-data-wizard-footer"
+            fxLayout="row" fxLayoutAlign="space-between center">
+            <button
+                mat-stroked-button
+                type="button"
+                [disabled]="treatmentStep === 1"
+                (click)="goToStep(treatmentStep - 1)">
+                ← {{ 'LNG_IMPORT_TREATMENT_WIZARD_BUTTON_BACK' | translate }}
+            </button>
+            <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                [disabled]="!uploader || uploader.queue.length < 1"
+                (click)="continueWizard()">
+                {{ 'LNG_IMPORT_TREATMENT_WIZARD_BUTTON_CONTINUE' | translate }} →
+            </button>
         </div>
     </div>
 

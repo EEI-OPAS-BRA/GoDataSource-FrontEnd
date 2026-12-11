@@ -1,0 +1,455 @@
+<div
+  class="gd-import-treatment">
+
+  <!-- Step 1 - file & template -->
+  <ng-container
+    *ngIf="step === 1">
+
+    <!-- File -->
+    <div
+      *ngIf="file && canTreat"
+      class="gd-import-treatment-panel">
+      <div
+        *ngIf="isDbf"
+        class="gd-import-treatment-note">{{'LNG_IMPORT_TREATMENT_DBF_NOTE' | translate}}</div>
+
+      <div
+        *ngIf="file && canTreat"
+        class="gd-import-treatment-file">
+        <mat-icon
+          class="gd-import-treatment-file-icon">description</mat-icon>
+        <div
+          class="gd-import-treatment-file-info">
+          <div
+            class="gd-import-treatment-file-name">{{file.name}}</div>
+          <div
+            class="gd-import-treatment-file-details">
+            <ng-container
+              *ngIf="reading">{{'LNG_IMPORT_TREATMENT_READING_FILE' | translate}}</ng-container>
+            <ng-container
+              *ngIf="!reading && readError">
+              <span
+                class="gd-import-treatment-error">{{readError | translate}}</span>
+            </ng-container>
+            <ng-container
+              *ngIf="!reading && data">{{'LNG_IMPORT_TREATMENT_FILE_DETAILS' | translate:{ rows: data.rows.length, columns: data.columns.length } }}</ng-container>
+          </div>
+        </div>
+        <mat-form-field
+          *ngIf="data?.encoding || readError"
+          appearance="outline"
+          class="gd-import-treatment-file-encoding">
+          <mat-label>{{'LNG_IMPORT_TREATMENT_FIELD_ENCODING' | translate}}</mat-label>
+          <mat-select
+            [value]="encoding === ImportTreatmentEncoding.AUTO && data?.encoding ? data.encoding : encoding"
+            (selectionChange)="changeEncoding($event.value)">
+            <mat-option
+              [value]="ImportTreatmentEncoding.UTF8">UTF-8</mat-option>
+            <mat-option
+              [value]="ImportTreatmentEncoding.WINDOWS_1252">Windows-1252 ( Latin-1 )</mat-option>
+            <mat-option
+              [value]="ImportTreatmentEncoding.CP850">CP850 ( DOS )</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-spinner
+          *ngIf="reading || processing"
+          diameter="24"></mat-spinner>
+      </div>
+
+    </div>
+
+    <!-- Template -->
+    <div
+      *ngIf="file && canTreat"
+      class="gd-import-treatment-panel">
+      <div
+        class="gd-import-treatment-panel-title">{{'LNG_IMPORT_TREATMENT_TEMPLATE_CARD_TITLE' | translate}}</div>
+      <div
+        class="gd-import-treatment-template-card">
+        <div
+          class="gd-import-treatment-template-card-info">
+          <div
+            class="gd-import-treatment-rule-name">{{enabled && template.rules.length ? selectedTemplateLabel : ('LNG_IMPORT_TREATMENT_TEMPLATE_CARD_NONE' | translate)}}</div>
+          <div
+            class="gd-import-treatment-description">{{'LNG_IMPORT_TREATMENT_TEMPLATE_CARD_DESCRIPTION' | translate}}</div>
+          <div
+            *ngIf="enabled && template.rules.length"
+            class="gd-import-treatment-muted">{{'LNG_IMPORT_TREATMENT_ACTIVE_RULES' | translate:{ count: activeRulesCount } }}</div>
+        </div>
+        <div
+          class="gd-import-treatment-template-card-actions">
+          <button
+            type="button"
+            mat-flat-button
+            color="secondary"
+            (click)="startWithTemplate('blank')">
+            {{'LNG_IMPORT_TREATMENT_BUTTON_START_BLANK' | translate}}
+          </button>
+          <button
+            type="button"
+            mat-flat-button
+            color="primary"
+            (click)="startWithTemplate('sinan-hanseniase')">
+            {{'LNG_IMPORT_TREATMENT_BUTTON_USE_SINAN' | translate}}
+          </button>
+        </div>
+      </div>
+      <mat-form-field
+        *ngIf="savedTemplateOptions.length"
+        appearance="outline"
+        class="gd-import-treatment-template-select">
+        <mat-label>{{'LNG_IMPORT_TREATMENT_FIELD_SAVED_TEMPLATE' | translate}}</mat-label>
+        <mat-select
+          [value]="selectedTemplateId"
+          (selectionChange)="startWithTemplate($event.value)">
+          <mat-option
+            *ngFor="let option of savedTemplateOptions"
+            [value]="option.id">{{option.label}}</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </ng-container>
+
+  <!-- Step 2 - treatments editor & preview -->
+  <ng-container
+    *ngIf="step === 2">
+    <div
+      class="gd-import-treatment-panel">
+      <div
+        class="gd-import-treatment-header">
+        <div
+          class="gd-import-treatment-header-title">
+          <div
+            class="gd-import-treatment-title">{{'LNG_IMPORT_TREATMENT_EDITOR_TITLE' | translate}}</div>
+          <div
+            class="gd-import-treatment-description">{{'LNG_IMPORT_TREATMENT_DESCRIPTION' | translate}}</div>
+        </div>
+        <mat-slide-toggle
+          color="primary"
+          [checked]="enabled"
+          [disabled]="isDbf"
+          (change)="toggleEnabled($event.checked)">
+          {{'LNG_IMPORT_TREATMENT_ENABLED' | translate}}
+        </mat-slide-toggle>
+      </div>
+
+      <div
+        *ngIf="isDbf"
+        class="gd-import-treatment-note">{{'LNG_IMPORT_TREATMENT_DBF_NOTE' | translate}}</div>
+
+      <div
+        *ngIf="enabled"
+        class="gd-import-treatment-template">
+        <mat-form-field
+          appearance="outline"
+          class="gd-import-treatment-template-select">
+          <mat-label>{{'LNG_IMPORT_TREATMENT_FIELD_TEMPLATE' | translate}}</mat-label>
+          <mat-select
+            [value]="selectedTemplateId"
+            (selectionChange)="selectTemplate($event.value)">
+            <mat-option
+              *ngFor="let option of templateOptions"
+              [value]="option.id">{{option.label}}</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <div
+          class="gd-import-treatment-template-actions">
+          <span
+            *ngIf="templateChanged"
+            class="gd-import-treatment-pill gd-import-treatment-pill-warn">{{'LNG_IMPORT_TREATMENT_TEMPLATE_CHANGED' | translate}}</span>
+          <button
+            *ngIf="canSaveTemplate"
+            type="button"
+            mat-flat-button
+            color="secondary"
+            [disabled]="!templateChanged"
+            (click)="saveTemplate(false)">
+            <mat-icon>save</mat-icon>
+            {{'LNG_IMPORT_TREATMENT_BUTTON_SAVE_TEMPLATE' | translate}}
+          </button>
+          <button
+            type="button"
+            mat-flat-button
+            color="secondary"
+            [disabled]="!template.rules.length"
+            (click)="saveTemplate(true)">
+            <mat-icon>save_as</mat-icon>
+            {{'LNG_IMPORT_TREATMENT_BUTTON_SAVE_TEMPLATE_AS' | translate}}
+          </button>
+          <button
+            *ngIf="canDeleteTemplate"
+            type="button"
+            mat-icon-button
+            [matTooltip]="'LNG_IMPORT_TREATMENT_BUTTON_DELETE_TEMPLATE' | translate"
+            (click)="deleteTemplate()">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </div>
+      </div>
+
+      <ng-container
+        *ngIf="enabled">
+        <div
+          class="gd-import-treatment-section-header">
+          <div
+            class="gd-import-treatment-section-title">{{'LNG_IMPORT_TREATMENT_RULES_TITLE' | translate}}</div>
+          <div
+            class="gd-import-treatment-section-actions">
+            <span
+              class="gd-import-treatment-muted">{{'LNG_IMPORT_TREATMENT_ACTIVE_RULES' | translate:{ count: activeRulesCount } }}</span>
+            <button
+              type="button"
+              mat-flat-button
+              color="primary"
+              (click)="editRule()">
+              <mat-icon>add_circle_outline</mat-icon>
+              {{'LNG_IMPORT_TREATMENT_BUTTON_ADD_RULE' | translate}}
+            </button>
+          </div>
+        </div>
+        <div
+          class="gd-import-treatment-table-wrapper">
+          <table
+            class="gd-import-treatment-table">
+            <thead>
+              <tr>
+                <th>{{'LNG_IMPORT_TREATMENT_COLUMN_ACTIVE' | translate}}</th>
+                <th>#</th>
+                <th>{{'LNG_IMPORT_TREATMENT_COLUMN_RULE' | translate}}</th>
+                <th>{{'LNG_IMPORT_TREATMENT_COLUMN_FIELD' | translate}}</th>
+                <th>{{'LNG_IMPORT_TREATMENT_COLUMN_VALUE' | translate}}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                *ngFor="let rule of template.rules; let index = index"
+                [class.gd-import-treatment-table-row-off]="!rule.active">
+                <td>
+                  <mat-checkbox
+                    color="primary"
+                    [checked]="rule.active"
+                    (change)="toggleRule(rule, $event.checked)"></mat-checkbox>
+                </td>
+                <td>{{index + 1}}</td>
+                <td>
+                  <div
+                    class="gd-import-treatment-rule-name">{{rule.name}}</div>
+                  <div
+                    class="gd-import-treatment-muted">{{IMPORT_TREATMENT_RULE_TYPES[rule.type]?.label | translate}}</div>
+                </td>
+                <td
+                  class="gd-import-treatment-wrap">{{ruleField(rule)}}</td>
+                <td
+                  class="gd-import-treatment-wrap">
+                  {{ruleValue(rule)}}
+                  <div
+                    *ngIf="rule.type === ImportTreatmentRuleType.LOOKUP"
+                    class="gd-import-treatment-dictionary">
+                    <span
+                      class="gd-import-treatment-pill"
+                      [class.gd-import-treatment-pill-warn]="!ruleDictionary(rule)?.rows.length">
+                      {{ruleDictionary(rule)?.rows.length ?
+                        ('LNG_IMPORT_TREATMENT_DICTIONARY_ROWS' | translate:{ rows: ruleDictionary(rule).rows.length }) :
+                        ('LNG_IMPORT_TREATMENT_DICTIONARY_NOT_LOADED' | translate)}}
+                    </span>
+                    <button
+                      type="button"
+                      mat-button
+                      color="primary"
+                      (click)="loadDictionary(rule)">
+                      <mat-icon>upload_file</mat-icon>
+                      {{'LNG_IMPORT_TREATMENT_BUTTON_LOAD_DICTIONARY' | translate}}
+                    </button>
+                  </div>
+                </td>
+                <td
+                  class="gd-import-treatment-table-actions">
+                  <button
+                    type="button"
+                    mat-icon-button
+                    [matTooltip]="'LNG_IMPORT_TREATMENT_BUTTON_EDIT_RULE' | translate"
+                    (click)="editRule(index)">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button
+                    type="button"
+                    mat-icon-button
+                    [disabled]="index === 0"
+                    [matTooltip]="'LNG_IMPORT_TREATMENT_BUTTON_MOVE_UP' | translate"
+                    (click)="moveRule(index, -1)">
+                    <mat-icon>arrow_upward</mat-icon>
+                  </button>
+                  <button
+                    type="button"
+                    mat-icon-button
+                    [disabled]="index === template.rules.length - 1"
+                    [matTooltip]="'LNG_IMPORT_TREATMENT_BUTTON_MOVE_DOWN' | translate"
+                    (click)="moveRule(index, 1)">
+                    <mat-icon>arrow_downward</mat-icon>
+                  </button>
+                  <button
+                    type="button"
+                    mat-icon-button
+                    class="gd-import-treatment-danger"
+                    [matTooltip]="'LNG_IMPORT_TREATMENT_BUTTON_REMOVE_RULE' | translate"
+                    (click)="removeRule(index)">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </td>
+              </tr>
+              <tr
+                *ngIf="!template.rules.length">
+                <td
+                  colspan="6"
+                  class="gd-import-treatment-empty">{{'LNG_IMPORT_TREATMENT_NO_RULES' | translate}}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </ng-container>
+
+    </div>
+
+    <div
+      *ngIf="data && result"
+      class="gd-import-treatment-panel">
+      <ng-container
+        *ngIf="data && result">
+
+        <!-- Stats -->
+        <div
+          *ngIf="enabled"
+          class="gd-import-treatment-stats">
+          <div
+            class="gd-import-treatment-stat">
+            <span>{{'LNG_IMPORT_TREATMENT_STAT_RECEIVED' | translate}}</span>
+            <strong>{{result.received}}</strong>
+          </div>
+          <div
+            class="gd-import-treatment-stat">
+            <span>{{'LNG_IMPORT_TREATMENT_STAT_AFTER' | translate}}</span>
+            <strong>{{result.rows.length}}</strong>
+          </div>
+          <div
+            class="gd-import-treatment-stat">
+            <span>{{'LNG_IMPORT_TREATMENT_STAT_REMOVED' | translate}}</span>
+            <strong>{{result.removed}}</strong>
+          </div>
+          <div
+            class="gd-import-treatment-stat"
+            [class.gd-import-treatment-stat-warn]="result.issuesCount > 0">
+            <span>{{'LNG_IMPORT_TREATMENT_STAT_ISSUES' | translate}}</span>
+            <strong>{{result.issuesCount}}</strong>
+          </div>
+        </div>
+
+        <!-- Preview -->
+        <div
+          class="gd-import-treatment-section-header">
+          <div
+            class="gd-import-treatment-section-title">{{'LNG_IMPORT_TREATMENT_PREVIEW_TITLE' | translate}}</div>
+          <div
+            class="gd-import-treatment-section-actions">
+            <mat-button-toggle-group
+              *ngIf="enabled"
+              [value]="view"
+              (change)="view = $event.value">
+              <mat-button-toggle
+                value="before">{{'LNG_IMPORT_TREATMENT_PREVIEW_BEFORE' | translate}}</mat-button-toggle>
+              <mat-button-toggle
+                value="after">{{'LNG_IMPORT_TREATMENT_PREVIEW_AFTER' | translate}}</mat-button-toggle>
+            </mat-button-toggle-group>
+            <button
+              type="button"
+              mat-button
+              color="primary"
+              (click)="downloadResult()">
+              <mat-icon>download</mat-icon>
+              {{'LNG_IMPORT_TREATMENT_BUTTON_DOWNLOAD_RESULT' | translate}}
+            </button>
+          </div>
+        </div>
+        <div
+          class="gd-import-treatment-muted">{{'LNG_IMPORT_TREATMENT_PREVIEW_DETAILS' | translate:{ shown: previewRows.length, total: view === 'before' ? data.rows.length : result.rows.length } }}</div>
+        <div
+          class="gd-import-treatment-table-wrapper gd-import-treatment-table-wrapper-preview">
+          <table
+            class="gd-import-treatment-table gd-import-treatment-table-preview">
+            <thead>
+              <tr>
+                <th
+                  *ngFor="let column of previewColumns">{{column}}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                *ngFor="let row of previewRows">
+                <td
+                  *ngFor="let column of previewColumns"
+                  [title]="displayValue(row[column])">{{displayValue(row[column])}}</td>
+              </tr>
+              <tr
+                *ngIf="!previewRows.length">
+                <td
+                  [attr.colspan]="previewColumns.length || 1"
+                  class="gd-import-treatment-empty">{{'LNG_IMPORT_TREATMENT_NO_RECORDS' | translate}}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Issues -->
+        <ng-container
+          *ngIf="enabled && result.issues.length">
+          <div
+            class="gd-import-treatment-section-header">
+            <div
+              class="gd-import-treatment-section-title">{{'LNG_IMPORT_TREATMENT_ISSUES_TITLE' | translate}}</div>
+            <div
+              class="gd-import-treatment-section-actions">
+              <button
+                type="button"
+                mat-button
+                color="primary"
+                (click)="downloadIssues()">
+                <mat-icon>download</mat-icon>
+                {{'LNG_IMPORT_TREATMENT_BUTTON_DOWNLOAD_ISSUES' | translate}}
+              </button>
+            </div>
+          </div>
+          <div
+            class="gd-import-treatment-muted">{{'LNG_IMPORT_TREATMENT_ISSUES_DETAILS' | translate}}</div>
+          <div
+            class="gd-import-treatment-table-wrapper gd-import-treatment-table-wrapper-issues">
+            <table
+              class="gd-import-treatment-table">
+              <thead>
+                <tr>
+                  <th>{{'LNG_IMPORT_TREATMENT_ISSUE_LINE' | translate}}</th>
+                  <th>{{'LNG_IMPORT_TREATMENT_ISSUE_RECORD' | translate}}</th>
+                  <th>{{'LNG_IMPORT_TREATMENT_ISSUE_RULE' | translate}}</th>
+                  <th>{{'LNG_IMPORT_TREATMENT_ISSUE_FIELD' | translate}}</th>
+                  <th>{{'LNG_IMPORT_TREATMENT_ISSUE_VALUE' | translate}}</th>
+                  <th>{{'LNG_IMPORT_TREATMENT_ISSUE_REASON' | translate}}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  *ngFor="let issue of result.issues.slice(0, PREVIEW_ISSUES)">
+                  <td>{{issue.line}}</td>
+                  <td>{{issue.record}}</td>
+                  <td>{{issue.rule}}</td>
+                  <td>{{issue.field}}</td>
+                  <td>{{issue.value}}</td>
+                  <td
+                    [class.gd-import-treatment-error]="isRemovedIssue(issue.reason)">{{issueReason(issue.reason)}}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+      </ng-container>
+    </div>
+  </ng-container>
+</div>

@@ -458,4 +458,90 @@ app-import-data {
   .cdk-column-data {
     @include flex_val(0 0 12rem);
   }
+  /* Wizard ( data treatments ) */
+  .import-data-wizard {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    margin-bottom: 1.6rem;
+
+    .import-data-wizard-description {
+      opacity: 0.75;
+    }
+
+    .import-data-wizard-steps {
+      background: #fff;
+      border: 1px solid var(--gd-border-color, #dce4e5);
+      border-radius: 0.7rem;
+      display: flex;
+      overflow-x: auto;
+
+      .import-data-wizard-step {
+        align-items: center;
+        background: transparent;
+        border: none;
+        border-bottom: 0.3rem solid transparent;
+        color: inherit;
+        cursor: pointer;
+        display: flex;
+        flex: 1 1 0;
+        font: inherit;
+        gap: 0.8rem;
+        justify-content: center;
+        opacity: 0.6;
+        padding: 1.4rem 1.6rem;
+        white-space: nowrap;
+
+        &:disabled {
+          cursor: default;
+        }
+
+        .import-data-wizard-step-number {
+          align-items: center;
+          border: 1px solid currentColor;
+          border-radius: 50%;
+          display: inline-flex;
+          font-size: 1.2rem;
+          height: 2.4rem;
+          justify-content: center;
+          width: 2.4rem;
+        }
+
+        &.import-data-wizard-step-done {
+          color: var(--gd-primary);
+          opacity: 0.9;
+        }
+
+        &.import-data-wizard-step-active {
+          border-bottom-color: var(--gd-primary);
+          color: var(--gd-primary);
+          font-weight: 600;
+          opacity: 1;
+
+          .import-data-wizard-step-number {
+            background: var(--gd-primary);
+            border-color: var(--gd-primary);
+            color: #fff;
+          }
+        }
+      }
+    }
+  }
+
+  .import-data-wizard-panel {
+    background: #fff;
+    border: 1px solid var(--gd-border-color, #dce4e5);
+    border-radius: 0.7rem;
+    padding: 2rem 2.2rem;
+
+    .import-data-wizard-panel-title {
+      font-size: 1.8rem;
+      font-weight: 600;
+    }
+  }
+
+  .import-data-wizard-footer {
+    border-top: 1px solid var(--gd-border-color, #dce4e5);
+    padding-top: 1.6rem;
+  }
 }

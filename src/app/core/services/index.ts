@@ -45,6 +45,7 @@ import { GlobalEntitySearchDataService } from './data/global-entity-search.data.
 import { DeviceDataService } from './data/device.data.service';
 import { SavedFiltersService } from './data/saved-filters.data.service';
 import { SavedImportMappingService } from './data/saved-import-mapping.data.service';
+import { ImportTreatmentTemplateDataService } from './data/import-treatment-template.data.service';
 import { RedirectService } from './helper/redirect.service';
 import { ContactsOfContactsDataService } from './data/contacts-of-contacts.data.service';
 import { CaptchaDataService } from './data/captcha.data.service';
@@ -283,6 +284,7 @@ export const services: any[] = [
   ImportExportDataService,
   IconDataService,
   SavedImportMappingService,
+  ImportTreatmentTemplateDataService,
   SystemSettingsDataService,
   SystemBackupDataService,
   SystemSyncDataService,

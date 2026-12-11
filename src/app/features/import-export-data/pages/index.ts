@@ -3,6 +3,7 @@ import { ImportHierarchicalLocationsComponent } from './import-hierarchical-loca
 import { ImportCaseLabDataComponent } from './import-case-lab-data/import-case-lab-data.component';
 import { ImportContactLabDataComponent } from './import-contact-lab-data/import-contact-lab-data.component';
 import { ImportDataComponent } from '../components/import-data/import-data.component';
+import { ImportDataTreatmentComponent } from '../components/import-data-treatment/import-data-treatment.component';
 import { ImportReferenceDataComponent } from './import-reference-data/import-reference-data.component';
 import { ImportCaseDataComponent } from './import-case-data/import-case-data.component';
 import { ImportContactDataComponent } from './import-contact-data/import-contact-data.component';
@@ -37,6 +38,7 @@ export * from './import-team-data/import-team-data.component';
 // export the list of all page components
 export const pageComponents: any[] = [
   ImportDataComponent,
+  ImportDataTreatmentComponent,
   ImportLocationDataComponent,
   ImportHierarchicalLocationsComponent,
   ImportCaseLabDataComponent,
