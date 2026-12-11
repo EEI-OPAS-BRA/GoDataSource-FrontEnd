@@ -2,6 +2,18 @@ export const PortuguesePtLang = {
   id: 'portuguese_pt',
   tokens: {
     /**
+     * Questionnaire alerts ( notifications bell )
+     */
+    'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_TITLE': 'Alerta de sintomas',
+    'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_OPEN_RECORD': 'Abrir registro',
+    'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_QUESTION': 'Pergunta',
+    'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_TYPE_CASE': 'Caso',
+    'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_TYPE_CONTACT': 'Contato',
+    'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_TYPE_EVENT': 'Evento',
+    'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_TYPE_FOLLOW_UP': 'Acompanhamento',
+    'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_TYPE_LAB_RESULT': 'Resultado de laboratório',
+
+    /**
      * WhatsApp messages
      */
     'LNG_LAYOUT_MENU_ITEM_WHATSAPP_MESSAGES_LABEL': 'Mensagens de WhatsApp',
