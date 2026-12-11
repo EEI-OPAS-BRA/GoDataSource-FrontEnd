@@ -8,6 +8,7 @@ import { PasswordChangeGuard } from './core/services/guards/password-change-guar
 import { RedirectComponent } from './core/components/redirect/redirect.component';
 import { PermissionExpression } from './core/models/user.model';
 import { DashboardModel } from './core/models/dashboard.model';
+import { OutbreakDashboardModel } from './core/models/outbreak-dashboard.model';
 import { LanguageUserResolver } from './core/services/resolvers/language-user.resolver';
 import { NotAuthRedirectGuard } from './core/services/guards/not-auth-redirect-guard.service';
 import { FontResolver } from './core/services/resolvers/font-resolver';
@@ -526,6 +527,18 @@ const routes: Routes = [
         ],
         data: {
           permissions: DashboardModel.canViewDashboard
+        }
+      },
+      // Questionnaire dashboard of the outbreak
+      {
+        path: ModulePath.OutbreakDashboardModule,
+        loadChildren: () => import('./features/outbreak-dashboard/outbreak-dashboard.module').then((m) => m.OutbreakDashboardModule),
+        canActivate: [
+          AuthGuard,
+          PasswordChangeGuard
+        ],
+        data: {
+          permissions: OutbreakDashboardModel.canView
         }
       },
       // Transmission Chain Module routes

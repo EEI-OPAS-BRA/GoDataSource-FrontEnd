@@ -16,6 +16,7 @@ export enum ModulePath {
   ReferenceDataModule = 'reference-data',
   LocationModule = 'locations',
   DashboardModule = 'dashboard',
+  OutbreakDashboardModule = 'outbreak-dashboard',
   TransmissionChainModule = 'transmission-chains',
   D3GraphsModule = 'graphs',
   ImportExportDataModule = 'import-export-data',

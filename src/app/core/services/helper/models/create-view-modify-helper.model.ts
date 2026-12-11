@@ -2,6 +2,7 @@ import {
   CreateViewModifyV2TabInput,
   CreateViewModifyV2TabInputType,
   ICreateViewModifyV2Tab,
+  ICreateViewModifyV2TabInputAddress,
   ICreateViewModifyV2TabInputList,
   ICreateViewModifyV2TabInputValidatorRequired
 } from '../../../../shared/components-v2/app-create-view-modify-v2/models/tab.model';
@@ -428,6 +429,12 @@ export class CreateViewModifyHelperModel {
     visibleMandatoryKey: string,
     outbreak: OutbreakModel
   ): ICreateViewModifyV2Tab {
+    // postal code
+    this.applyOutbreakPostalCode(
+      tab,
+      outbreak
+    );
+
     // no changes required ?
     if (
       !outbreak ||
@@ -579,6 +586,29 @@ export class CreateViewModifyHelperModel {
 
     // finished
     return tab;
+  }
+
+  /**
+   * Show the postal code on the addresses and fill in the address from it only when the outbreak allows it
+   */
+  private applyOutbreakPostalCode(
+    tab: ICreateViewModifyV2Tab,
+    outbreak: OutbreakModel
+  ): void {
+    const enabled: boolean = outbreak?.enablePostalCode !== false;
+    tab.sections.forEach((section) => {
+      section.inputs.forEach((input) => {
+        const address: CreateViewModifyV2TabInput = input.type === CreateViewModifyV2TabInputType.LIST ?
+          input.definition.input :
+          input;
+        if (address.type !== CreateViewModifyV2TabInputType.ADDRESS) {
+          return;
+        }
+
+        (address as ICreateViewModifyV2TabInputAddress).hidePostalCode = !enabled;
+        (address as ICreateViewModifyV2TabInputAddress).postalCodeLookup = enabled;
+      });
+    });
   }
 
   /**

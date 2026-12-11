@@ -279,6 +279,8 @@ export interface ICreateViewModifyV2TabInputSingleSelect extends Omit<ICreateVie
 
   // optional
   clearable?: boolean;
+  // keep the order of the options (e.g. a scale), instead of sorting them by label
+  sortDisabled?: boolean;
   validators?: {
     required?: () => boolean,
     validateOther?: () => string,
@@ -572,6 +574,8 @@ export interface ICreateViewModifyV2TabInputAddress extends ICreateViewModifyV2T
   name?: string; // used for single address - event
   useOutbreakLocations?: boolean; // restrict the location dropdown to the outbreak/team locations (default true)
   optionalMandatoryChildFields?: string[]; // child fields (e.g. typeId, locationId) forced to be NOT mandatory regardless of outbreak visible/mandatory config
+  hidePostalCode?: boolean; // the outbreak hides the postal code
+  postalCodeLookup?: boolean; // fill in the address from the postal code typed
   validators?: {
     required?: () => boolean
   };

@@ -1,0 +1,174 @@
+<article
+  class="gd-od-card"
+  [class.gd-od-card-full]="chart.size === 'full'"
+  [style.animation-delay.ms]="index * 70">
+
+  <!-- Header -->
+  <header class="gd-od-card-header">
+    <span class="gd-od-card-icon gd-od-card-icon-{{chart.scale}}">
+      <mat-icon>{{scaleIcons[chart.scale]}}</mat-icon>
+    </span>
+    <div class="gd-od-card-titles">
+      <h3 [title]="title">{{title}}</h3>
+      <small>
+        {{sourceLabel | translate}}
+        <span class="gd-od-card-dot">•</span>
+        {{('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (chart.scale | uppercase)) | translate}}
+      </small>
+    </div>
+
+    <!-- Actions -->
+    <button
+      type="button"
+      mat-icon-button
+      class="gd-od-card-menu"
+      [matMenuTriggerFor]="chartMenu"
+      [matTooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_CHART_ACTIONS' | translate">
+      <mat-icon>more_vert</mat-icon>
+    </button>
+    <mat-menu #chartMenu="matMenu" xPosition="before">
+      <button mat-menu-item type="button" [disabled]="!series" (click)="toggleTable()">
+        <mat-icon>{{showTable ? 'bar_chart' : 'table_chart'}}</mat-icon>
+        <span>{{(showTable ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_SHOW_CHART' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_SHOW_TABLE') | translate}}</span>
+      </button>
+      <button mat-menu-item type="button" [disabled]="!series" (click)="exportCsv()">
+        <mat-icon>file_download</mat-icon>
+        <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_EXPORT_CSV' | translate}}</span>
+      </button>
+      <button mat-menu-item type="button" [disabled]="!hasData || showTable" (click)="exportImage()">
+        <mat-icon>image</mat-icon>
+        <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_EXPORT_IMAGE' | translate}}</span>
+      </button>
+      <ng-container *ngIf="canModify">
+        <mat-divider></mat-divider>
+        <button mat-menu-item type="button" (click)="edit.emit()">
+          <mat-icon>tune</mat-icon>
+          <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_EDIT_CHART' | translate}}</span>
+        </button>
+        <button mat-menu-item type="button" (click)="toggleSize.emit()">
+          <mat-icon>{{chart.size === 'full' ? 'close_fullscreen' : 'open_in_full'}}</mat-icon>
+          <span>{{(chart.size === 'full' ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_HALF_WIDTH' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_FULL_WIDTH') | translate}}</span>
+        </button>
+        <button mat-menu-item type="button" [disabled]="isFirst" (click)="move.emit(-1)">
+          <mat-icon>arrow_back</mat-icon>
+          <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_MOVE_BEFORE' | translate}}</span>
+        </button>
+        <button mat-menu-item type="button" [disabled]="isLast" (click)="move.emit(1)">
+          <mat-icon>arrow_forward</mat-icon>
+          <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_MOVE_AFTER' | translate}}</span>
+        </button>
+        <button mat-menu-item type="button" class="gd-od-card-remove" (click)="remove.emit()">
+          <mat-icon>delete_outline</mat-icon>
+          <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_REMOVE_CHART' | translate}}</span>
+        </button>
+      </ng-container>
+    </mat-menu>
+  </header>
+
+  <!-- Numbers -->
+  <div *ngIf="statistics && !variableMissing" class="gd-od-card-kpis">
+    <div class="gd-od-card-kpi gd-od-card-kpi-main">
+      <strong>{{displayAnswered}}</strong>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_ANSWERED' | translate}}</span>
+    </div>
+    <div class="gd-od-card-kpi">
+      <strong>{{statistics.missing}}</strong>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_MISSING' | translate}}</span>
+    </div>
+    <div class="gd-od-card-kpi">
+      <strong>{{statistics.total ? formatPercent((statistics.answered * 100) / statistics.total) : '—'}}</strong>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_COVERAGE' | translate}}</span>
+    </div>
+    <ng-container *ngIf="series?.numbers as numbers">
+      <div class="gd-od-card-kpi">
+        <strong>{{formatNumber(numbers.mean)}}</strong>
+        <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_MEAN' | translate}}</span>
+      </div>
+      <div class="gd-od-card-kpi">
+        <strong>{{formatNumber(numbers.median)}}</strong>
+        <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_MEDIAN' | translate}}</span>
+      </div>
+      <div class="gd-od-card-kpi">
+        <strong>{{formatNumber(numbers.min, 2)}} – {{formatNumber(numbers.max, 2)}}</strong>
+        <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_RANGE' | translate}}</span>
+      </div>
+      <div class="gd-od-card-kpi">
+        <strong>{{formatNumber(numbers.sd)}}</strong>
+        <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_SD' | translate}}</span>
+      </div>
+    </ng-container>
+  </div>
+
+  <!-- Body -->
+  <div class="gd-od-card-body">
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="gd-od-card-skeleton">
+      <span *ngFor="let height of [55, 80, 40, 95, 65, 30, 75]" [style.height.%]="height"></span>
+    </div>
+
+    <!-- Failed -->
+    <div *ngIf="!loading && failed" class="gd-od-card-state gd-od-card-state-error">
+      <mat-icon>error_outline</mat-icon>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CHART_FAILED' | translate}}</span>
+    </div>
+
+    <!-- Question removed from the questionnaire -->
+    <div *ngIf="!loading && !failed && variableMissing" class="gd-od-card-state gd-od-card-state-warning">
+      <mat-icon>help_outline</mat-icon>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_VARIABLE_MISSING' | translate: {variable: chart.variable} }}</span>
+    </div>
+
+    <!-- No answers -->
+    <div *ngIf="!loading && !failed && !variableMissing && statistics && !hasData" class="gd-od-card-state">
+      <mat-icon>inbox</mat-icon>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_NO_ANSWERS' | translate}}</span>
+    </div>
+
+    <!-- Chart -->
+    <div
+      [hidden]="loading || failed || variableMissing || !hasData || showTable"
+      class="gd-od-card-chart"
+      [style.min-height.px]="hasData ? chartHeight : 0">
+      <div [id]="chartId"></div>
+    </div>
+
+    <!-- Table -->
+    <div *ngIf="showTable && series && !loading" class="gd-od-card-table">
+      <table>
+        <thead>
+          <tr>
+            <th>{{'LNG_PAGE_OUTBREAK_DASHBOARD_TABLE_ANSWER' | translate}}</th>
+            <th class="gd-od-number">{{'LNG_PAGE_OUTBREAK_DASHBOARD_TABLE_COUNT' | translate}}</th>
+            <th class="gd-od-number">{{'LNG_PAGE_OUTBREAK_DASHBOARD_TABLE_PERCENT' | translate}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let category of series.categories">
+            <td>{{category.label}}</td>
+            <td class="gd-od-number">{{category.count}}</td>
+            <td class="gd-od-number">
+              <span class="gd-od-card-table-bar" [style.width.%]="category.percent"></span>
+              {{formatPercent(category.percent)}}
+            </td>
+          </tr>
+          <tr class="gd-od-card-table-missing">
+            <td>{{'LNG_PAGE_OUTBREAK_DASHBOARD_TABLE_NO_ANSWER' | translate}}</td>
+            <td class="gd-od-number">{{statistics.missing}}</td>
+            <td class="gd-od-number">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Notes -->
+  <footer *ngIf="statistics && !variableMissing && (statistics.multiple || chart.scale === 'text' || variable?.parent)" class="gd-od-card-note">
+    <mat-icon>info</mat-icon>
+    <div>
+      <span *ngIf="variable?.parent">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_CONDITIONAL' | translate}} </span>
+      <span *ngIf="statistics.multiple">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_MULTIPLE' | translate}}</span>
+      <span *ngIf="chart.scale === 'text'">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_TEXT' | translate}}</span>
+    </div>
+  </footer>
+</article>
