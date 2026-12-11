@@ -1109,8 +1109,8 @@
                       app-email-validator
                       (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-input-v2>
 
-                    <!-- Phone number -->
-                    <app-form-input-v2
+                    <!-- Phone number ( country code + masked number ) -->
+                    <app-form-phone-v2
                       *ngIf="(input.visibleMandatoryChild?.visible && input.visibleMandatoryChild.visible('phoneNumber')) || (parentInput && parentInput.visibleMandatoryChild?.visible && parentInput.visibleMandatoryChild.visible('phoneNumber'))"
                       [(ngModel)]="input.value.get(parentItemIndex).phoneNumber"
                       name="phoneNumber"
@@ -1119,7 +1119,7 @@
                       [viewOnly]="isView"
                       [disabled]="parentInput?.readonly || input.readonly"
                       [required]="isView ? undefined : ((input.visibleMandatoryChild?.mandatory && input.visibleMandatoryChild?.mandatory('phoneNumber')) || (parentInput && parentInput.visibleMandatoryChild?.mandatory && parentInput.visibleMandatoryChild?.mandatory('phoneNumber')))"
-                      (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-input-v2>
+                      (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-phone-v2>
 
                     <!-- Location -->
                     <app-form-select-location-single-v2

@@ -270,6 +270,29 @@ $gd-team-notification-severity-red: #C62828;
     margin-left: 2rem;
   }
 
+  // questionnaire alerts - record & question
+  .gd-team-notification-card-record,
+  .gd-team-notification-card-question {
+    color: var(--gd-text-primary, #1a1a1a);
+    font-size: 1.3rem;
+    line-height: 1.9rem;
+    margin: 0.6rem 0 0 2rem;
+  }
+
+  .gd-team-notification-card-record {
+    font-weight: 600;
+  }
+
+  .gd-team-notification-card-open-record {
+    @include border-radius(2rem);
+    font-size: 1.1rem;
+    height: 3.2rem;
+    line-height: 3.2rem;
+    margin: 1rem 0 0 2rem;
+    min-width: auto;
+    padding: 0 1.4rem;
+  }
+
   .gd-team-notification-card-mark-read {
     @include border-radius(2rem);
     font-size: 1.1rem;
