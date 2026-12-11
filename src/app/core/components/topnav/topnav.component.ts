@@ -41,7 +41,8 @@ import { LanguageDataService } from '../../services/data/language.data.service';
 import { SystemSettingsVersionModel } from '../../models/system-settings-version.model';
 import { SystemSettingsDataService } from '../../services/data/system-settings.data.service';
 import { TeamNotificationDataService } from '../../services/data/team-notification.data.service';
-import { TeamNotificationOccurrenceModel } from '../../models/team-notification-occurrence.model';
+import { TeamNotificationOccurrenceModel, TeamNotificationOccurrenceRecordType } from '../../models/team-notification-occurrence.model';
+import { EntityType } from '../../models/entity-type';
 import { Constants } from '../../models/constants';
 import { LocalizationHelper } from '../../helperClasses/localization-helper';
 
@@ -59,6 +60,17 @@ export class TopnavComponent implements OnInit, OnDestroy {
   private static _SELECTED_OUTBREAK_DROPDOWN_DISABLED: boolean = false;
   private static _REFRESH_NOTIFICATIONS_CALLBACK: () => void;
   private static readonly NOTIFICATIONS_POLLING_INTERVAL_MS: number = 15000;
+
+  // questionnaire alerts - record type labels
+  private static readonly QUESTIONNAIRE_ALERT_RECORD_TYPE_TOKENS: {
+    [recordType: string]: string
+  } = {
+      [TeamNotificationOccurrenceRecordType.CASE]: 'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_TYPE_CASE',
+      [TeamNotificationOccurrenceRecordType.CONTACT]: 'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_TYPE_CONTACT',
+      [TeamNotificationOccurrenceRecordType.EVENT]: 'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_TYPE_EVENT',
+      [TeamNotificationOccurrenceRecordType.FOLLOW_UP]: 'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_TYPE_FOLLOW_UP',
+      [TeamNotificationOccurrenceRecordType.LAB_RESULT]: 'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_TYPE_LAB_RESULT'
+    };
   static set SELECTED_OUTBREAK_DROPDOWN_DISABLED(disabled: boolean) {
     // set value
     TopnavComponent._SELECTED_OUTBREAK_DROPDOWN_DISABLED = disabled;
@@ -689,6 +701,118 @@ export class TopnavComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * Translate a text that might be a language token
+   */
+  private translateIfToken(text: string): string {
+    return text && text.startsWith('LNG_') ?
+      this.i18nService.instant(text) :
+      text;
+  }
+
+  /**
+   * Notification card content
+   */
+  private getNotificationCardHtml(item: TeamNotificationOccurrenceModel): string {
+    // questionnaire alert - record & question details
+    let details: string = '';
+    if (item.isQuestionnaireAlert) {
+      // record
+      const recordTypeToken: string = TopnavComponent.QUESTIONNAIRE_ALERT_RECORD_TYPE_TOKENS[item.recordType];
+      const recordLabel: string = [
+        recordTypeToken ?
+          this.i18nService.instant(recordTypeToken) :
+          '',
+        item.personName
+      ].filter((value) => !!value).join(': ');
+      if (recordLabel) {
+        details += `<p class="gd-team-notification-card-record">${this.escapeHtml(recordLabel)}</p>`;
+      }
+
+      // question
+      if (item.questionText) {
+        details += `<p class="gd-team-notification-card-question">${this.escapeHtml(this.i18nService.instant('LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_QUESTION'))}: ${this.escapeHtml(this.translateIfToken(item.questionText))}</p>`;
+      }
+    }
+
+    // finished
+    return `
+      <div class="gd-team-notification-card-header">
+        <span class="gd-team-notification-card-dot"></span>
+        <span class="gd-team-notification-card-title">${this.escapeHtml(this.translateIfToken(item.title))}</span>
+      </div>
+      ${details}
+      <p class="gd-team-notification-card-message">${this.escapeHtml(this.translateIfToken(item.message))}</p>
+      <span class="gd-team-notification-card-time">${LocalizationHelper.displayDateTime(item.triggeredAt)}</span>
+    `;
+  }
+
+  /**
+   * Link to the person of a questionnaire alert
+   */
+  private getQuestionnaireAlertPersonLink(item: TeamNotificationOccurrenceModel): string {
+    const path: string = item.personId && item.personType ?
+      EntityModel.getLinkForEntityType(item.personType as EntityType) :
+      '';
+    return path ?
+      `/${path}/${item.personId}/view` :
+      '';
+  }
+
+  /**
+   * Open the record of a questionnaire alert ( selects the alert outbreak first if necessary )
+   */
+  private openQuestionnaireAlertRecord(
+    item: TeamNotificationOccurrenceModel,
+    handler: IV2SideDialogHandler
+  ): void {
+    // nothing to open ?
+    const link: string = this.getQuestionnaireAlertPersonLink(item);
+    if (!link) {
+      return;
+    }
+
+    // close panel
+    handler.hide();
+
+    // same outbreak ?
+    if (
+      !item.outbreakId ||
+      item.outbreakId === this.selectedOutbreak?.id
+    ) {
+      this.router.navigate([link]);
+      return;
+    }
+
+    // select alert outbreak, then open record
+    this.showLoading();
+    this.changeDetectorRef.detectChanges();
+    this.outbreakDataService
+      .getOutbreak(item.outbreakId)
+      .pipe(
+        catchError((err) => {
+          // error
+          this.toastV2Service.error(err);
+
+          // hide loading
+          this.hideLoading();
+
+          // send it further
+          return throwError(err);
+        })
+      )
+      .subscribe((outbreakData) => {
+        // select outbreak
+        this.outbreakDataService.setSelectedOutbreak(outbreakData);
+
+        // hide loading
+        this.hideLoading();
+
+        // open record
+        this.router.navigate([link]);
+      });
+  }
+
+  /**
    * Display team notifications history panel
    */
   displayNotifications(): void {
@@ -775,14 +899,33 @@ export class TopnavComponent implements OnInit, OnDestroy {
       card.inputs = [{
         type: V2SideDialogConfigInputType.HTML,
         name: `notification-content-${item.id}`,
-        placeholder: `
-            <div class="gd-team-notification-card-header">
-              <span class="gd-team-notification-card-dot"></span>
-              <span class="gd-team-notification-card-title">${this.escapeHtml(item.title)}</span>
-            </div>
-            <p class="gd-team-notification-card-message">${this.escapeHtml(item.message)}</p>
-            <span class="gd-team-notification-card-time">${LocalizationHelper.displayDateTime(item.triggeredAt)}</span>
-          `
+        placeholder: this.getNotificationCardHtml(item)
+      }, {
+        type: V2SideDialogConfigInputType.BUTTON,
+        name: `notification-open-record-${item.id}`,
+        placeholder: 'LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_OPEN_RECORD',
+        color: 'primary',
+        cssClasses: 'gd-team-notification-card-open-record',
+        click: (
+          _dialogData: IV2SideDialogData,
+          handler: IV2SideDialogHandler
+        ) => {
+          // mark as read ( the panel closes, so only the badge needs to be updated )
+          if (!item.isReadByUser(currentUserId)) {
+            this.teamNotificationDataService
+              .markOccurrenceRead(item.id)
+              .subscribe(() => {
+                this.refreshNotificationsOccurrences();
+              });
+          }
+
+          // open record
+          this.openQuestionnaireAlertRecord(
+            item,
+            handler
+          );
+        },
+        visible: (): boolean => item.isQuestionnaireAlert && !!this.getQuestionnaireAlertPersonLink(item)
       }, {
         type: V2SideDialogConfigInputType.BUTTON,
         name: `notification-mark-read-${item.id}`,

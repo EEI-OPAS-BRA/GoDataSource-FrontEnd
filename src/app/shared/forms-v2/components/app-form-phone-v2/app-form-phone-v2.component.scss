@@ -1,0 +1,96 @@
+/* Phone input ( base styles from .gd-form-input-v2 ) */
+.gd-form-phone-v2 {
+  .gd-form-phone-v2-country {
+    align-items: center;
+    background: transparent;
+    border: none;
+    border-right: 0.1rem solid var(--gd-secondary);
+    color: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    gap: 0.4rem;
+    margin-right: 0.8rem;
+    padding: 0 0.4rem 0 0;
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+
+    .mat-icon {
+      font-size: 2rem;
+      height: 2rem;
+      width: 2rem;
+    }
+  }
+
+  .gd-form-phone-v2-viewonly-value {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.6rem;
+  }
+}
+
+/* Flag */
+.gd-form-phone-v2-flag {
+  border-radius: 0.2rem;
+  box-shadow: 0 0 0 0.1rem rgba(0, 0, 0, 0.12);
+  flex-shrink: 0;
+  height: 1.5rem;
+  object-fit: cover;
+  width: 2rem;
+}
+
+.gd-form-phone-v2-dial-code {
+  white-space: nowrap;
+}
+
+/* Countries menu */
+.gd-form-phone-v2-country-menu {
+  max-height: 36rem !important;
+  min-width: 28rem !important;
+
+  .gd-form-phone-v2-country-menu-search {
+    align-items: center;
+    background: #ffffff;
+    border-bottom: 0.1rem solid rgba(0, 0, 0, 0.12);
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.6rem 1.2rem;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+
+    .mat-icon {
+      color: var(--gd-secondary);
+    }
+
+    input {
+      border: none;
+      flex: 1;
+      font: inherit;
+      outline: none;
+    }
+  }
+
+  .gd-form-phone-v2-country-menu-option {
+    align-items: center;
+    display: flex;
+    gap: 1rem;
+
+    .gd-form-phone-v2-country-menu-option-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .gd-form-phone-v2-dial-code {
+      color: var(--gd-secondary);
+    }
+
+    &.gd-form-phone-v2-country-menu-option-selected {
+      background: rgba(var(--gd-primary-rgb), 0.1);
+    }
+  }
+}
