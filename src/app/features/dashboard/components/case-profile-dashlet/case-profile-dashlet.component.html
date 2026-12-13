@@ -42,6 +42,22 @@
     <div
       class="gd-dashlet-case-profile-bottom">
 
+      <!-- Filters -->
+      <div
+        class="gd-dashlet-case-profile-filters"
+        fxLayout="row" fxLayoutAlign="end center">
+        <div
+          class="gd-dashlet-case-profile-filters-classification">
+          <app-form-select-multiple-v2
+            name="caseProfileClassification"
+            placeholder="LNG_CASE_FIELD_LABEL_CLASSIFICATION"
+            [options]="classificationOptions"
+            [(ngModel)]="selectedClassificationIds"
+            (ngModelChange)="classificationFilterChanged()">
+          </app-form-select-multiple-v2>
+        </div>
+      </div>
+
       <mat-tab-group
         animationDuration="0ms"
         [(selectedIndex)]="selectedTabIndex">

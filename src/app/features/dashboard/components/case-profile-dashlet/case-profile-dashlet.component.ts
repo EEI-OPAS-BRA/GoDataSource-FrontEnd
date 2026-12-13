@@ -16,6 +16,7 @@ import { ICasesDemographicsCount } from '../../../../core/models/cases-demograph
 import { IBbDonutChartItem } from '../bb-donut-chart/bb-donut-chart.component';
 import { IBbBarChartSeries } from '../bb-bar-chart/bb-bar-chart.component';
 import { IBoxplotChartBox, IBoxplotChartLabels } from '../boxplot-chart/boxplot-chart.component';
+import { ILabelValuePairModel } from '../../../../shared/forms-v2/core/label-value-pair.model';
 
 /**
  * Sex tab - row
@@ -57,7 +58,7 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
   // key used for records without sex
   private static readonly NOT_INFORMED_KEY: string = 'NOT_INFORMED';
 
-    // Go.Data default sex reference data values (used by the age pyramid - left / right side)
+  // Go.Data default sex reference data values (used by the age pyramid - left / right side)
   private static readonly GENDER_MALE: string = 'LNG_REFERENCE_DATA_CATEGORY_GENDER_MALE';
   private static readonly GENDER_FEMALE: string = 'LNG_REFERENCE_DATA_CATEGORY_GENDER_FEMALE';
 
@@ -113,7 +114,7 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
   unknownAgeCount: number = 0;
   unknownAgePercentage: string = '0.0';
   ageGroupValueFormatter = (value: number): string => `${value} (${this.formatPercentage(value)}%)`;
-  
+
   // age pyramid tab
   pyramidCategories: string[] = [];
   pyramidSeries: IBbBarChartSeries[] = [];
@@ -121,7 +122,7 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
   pyramidHasData: boolean = false;
   pyramidExcludedCount: number = 0;
   pyramidExcludedPercentage: string = '0.0';
-  
+
   // age tab
   ageStats: ICaseProfileAgeStats = null;
   ageValidPercentage: string = '0.0';
@@ -129,6 +130,12 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
   ageBoxLabels: IBoxplotChartLabels;
   ageBoxColor: string = CaseProfileDashletComponent.FALLBACK_PRIMARY_COLOR;
   ageWithoutOnsetCount: number = 0;
+
+  // classification filter (only for this card)
+  // - empty => same behaviour as before (global filter only)
+  classificationOptions: ILabelValuePairModel[] = [];
+  selectedClassificationIds: string[] = [];
+  private _allClassificationOptions: ILabelValuePairModel[] = [];
 
   // expanded / collapsed ?
   private _retrievedData: boolean = false;
@@ -168,6 +175,7 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
   private _globalFilterClassificationId: string[];
   @Input() set globalFilterClassificationId(globalFilterClassificationId: string[]) {
     this._globalFilterClassificationId = globalFilterClassificationId;
+    this.updateClassificationOptions();
     this.refreshDataCaller.call();
   }
   get globalFilterClassificationId(): string[] {
@@ -189,6 +197,7 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
   private _outbreakSubscriber: Subscription;
   private _refDataSubscriber: Subscription;
   private _dataSubscriber: Subscription;
+  private _classificationSubscriber: Subscription;
 
   /**
    * Global Filters changed
@@ -228,6 +237,7 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
         // set outbreak
         this._selectedOutbreak = selectedOutbreak;
         this._genderOptionsLoaded = false;
+        this.selectedClassificationIds = [];
 
         // retrieve sex options available for this outbreak
         this._refDataSubscriber = this.referenceDataDataService
@@ -264,6 +274,30 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
             // refresh data
             this.refreshDataCaller.call();
           });
+
+        // classification options (filter of this card)
+        this._classificationSubscriber = this.referenceDataDataService
+          .getReferenceDataByCategory(ReferenceDataCategory.LNG_REFERENCE_DATA_CATEGORY_CASE_CLASSIFICATION)
+          .subscribe((category: ReferenceDataCategoryModel) => {
+            // reset
+            this._classificationSubscriber = null;
+
+            // outbreak specific entries (without "not a case")
+            this._allClassificationOptions = this.referenceDataHelperService
+              .filterPerOutbreak(
+                this._selectedOutbreak,
+                category?.entries || []
+              )
+              .filter((entry) => entry.value !== Constants.CASE_CLASSIFICATION.NOT_A_CASE)
+              .map((entry) => ({
+                label: entry.value,
+                value: entry.value
+              }));
+
+            // options limited by the global filter
+            this.updateClassificationOptions();
+            this.detectChanges.emit();
+          });
       });
   }
 
@@ -291,12 +325,16 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Stop ref data subscriber
+   * Stop ref data subscribers (sex & classification)
    */
   private stopRefDataSubscriber(): void {
     if (this._refDataSubscriber) {
       this._refDataSubscriber.unsubscribe();
       this._refDataSubscriber = null;
+    }
+    if (this._classificationSubscriber) {
+      this._classificationSubscriber.unsubscribe();
+      this._classificationSubscriber = null;
     }
   }
 
@@ -355,10 +393,12 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
     });
 
     // classification
-    if (!_.isEmpty(this.globalFilterClassificationId)) {
+    // - filter of this card when set, otherwise global filter
+    const classificationIds: string[] = this.getClassificationFilter();
+    if (!_.isEmpty(classificationIds)) {
       qb.filter.bySelect(
         'classification',
-        this.globalFilterClassificationId,
+        classificationIds,
         false,
         null
       );
@@ -392,6 +432,36 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * Classification filter of this card changed
+   */
+  classificationFilterChanged(): void {
+    this.refreshDataCaller.call();
+  }
+
+  /**
+   * Classification options => only the ones allowed by the global filter
+   * - removes selected values that aren't available anymore
+   */
+  private updateClassificationOptions(): void {
+    const globalIds: string[] = this.globalFilterClassificationId || [];
+    this.classificationOptions = globalIds.length > 0 ?
+      this._allClassificationOptions.filter((option) => globalIds.includes(option.value)) :
+      this._allClassificationOptions;
+    this.selectedClassificationIds = (this.selectedClassificationIds || []).filter((id) =>
+      this.classificationOptions.some((option) => option.value === id)
+    );
+  }
+
+  /**
+   * Classifications sent to the api
+   */
+  private getClassificationFilter(): string[] {
+    return !_.isEmpty(this.selectedClassificationIds) ?
+      this.selectedClassificationIds :
+      this.globalFilterClassificationId;
+  }
+
+  /**
    * Process data for all tabs
    */
   private processData(data: ICasesDemographicsCount): void {
@@ -404,10 +474,10 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
     // age group tab
     this.processAgeGroupData(data);
 
-        // age pyramid tab
+    // age pyramid tab
     this.processPyramidData(data);
 
-        // age tab
+    // age tab
     this.processAgeData(data);
   }
 
@@ -510,7 +580,7 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
     this.unknownAgePercentage = this.formatPercentage(unknownAge);
   }
 
-    /**
+  /**
    * Age pyramid tab - cases per age group, male on the left and female on the right
    */
   private processPyramidData(data: ICasesDemographicsCount): void {
@@ -577,7 +647,7 @@ export class CaseProfileDashletComponent implements OnInit, OnDestroy {
     this.pyramidExcludedPercentage = this.formatPercentage(excluded);
   }
 
-    /**
+  /**
    * Age tab - descriptive statistics (all cases with valid age) and one boxplot per year of symptom onset
    */
   private processAgeData(data: ICasesDemographicsCount): void {

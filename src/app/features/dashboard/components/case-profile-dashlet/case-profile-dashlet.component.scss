@@ -40,6 +40,13 @@
   .gd-dashlet-case-profile-bottom {
     padding: 0 1.6rem 1.6rem;
   }
+  
+  /* Case Profile Dashlet - Filters */
+  .gd-dashlet-case-profile-filters {
+    .gd-dashlet-case-profile-filters-classification {
+      width: 28rem;
+    }
+  }
 
   /* Case Profile Dashlet - Tab content */
   .gd-dashlet-case-profile-tab {
