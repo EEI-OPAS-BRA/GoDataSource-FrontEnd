@@ -26,6 +26,7 @@ import { DataQualityDashletComponent } from './data-quality-dashlet/data-quality
 import { DataCompletenessDashletComponent } from './data-completeness-dashlet/data-completeness-dashlet.component';
 import { ContactFollowUpTabsDashletComponent } from './contact-follow-up-tabs-dashlet/contact-follow-up-tabs-dashlet.component';
 import { ContactProfileDashletComponent } from './contact-profile-dashlet/contact-profile-dashlet.component';
+import { ContactFollowUpFunnelDashletComponent } from './contact-follow-up-funnel-dashlet/contact-follow-up-funnel-dashlet.component';
 
 // export the list of all page components
 export const components: any[] = [
@@ -57,5 +58,6 @@ export const components: any[] = [
   DataCompletenessDashletComponent,
   ContactFollowUpTabsDashletComponent,
   ContactProfileDashletComponent,
+  ContactFollowUpFunnelDashletComponent,
 ];
 
