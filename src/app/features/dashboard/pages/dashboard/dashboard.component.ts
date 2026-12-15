@@ -34,6 +34,7 @@ import { CasesHospitalizedPieChartDashletComponent } from '../../components/case
 import { HistogramTransmissionChainsSizeDashletComponent } from '../../components/histogram-transmission-chains-size-dashlet/histogram-transmission-chains-size-dashlet.component';
 import { EpiCurveTab, EpiCurveTabsDashletComponent } from '../../components/epi-curve-tabs-dashlet/epi-curve-tabs-dashlet.component';
 import { ContactFollowUpTabsDashletComponent } from '../../components/contact-follow-up-tabs-dashlet/contact-follow-up-tabs-dashlet.component';
+import { ContactFollowUpFunnelDashletComponent } from '../../components/contact-follow-up-funnel-dashlet/contact-follow-up-funnel-dashlet.component';
 import { I18nService } from '../../../../core/services/helper/i18n.service';
 import { ReferenceDataHelperService } from '../../../../core/services/helper/reference-data-helper.service';
 import { LocalizationHelper, Moment } from '../../../../core/helperClasses/localization-helper';
@@ -55,6 +56,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   @ViewChild('cotHistogram', { static: false }) private _cotHistogram: HistogramTransmissionChainsSizeDashletComponent;
   @ViewChild('epiCurveTabs', { static: false }) private _epiCurveTabs: EpiCurveTabsDashletComponent;
   @ViewChild('contactFollowUpTabs', { static: false }) private _contactFollowUpTabs: ContactFollowUpTabsDashletComponent;
+  @ViewChild('contactFollowUpFunnel', { static: false }) private _contactFollowUpFunnel: ContactFollowUpFunnelDashletComponent;
   @ViewChild('kpiSection', { static: false }) private _kpiSection: ElementRef;
   @ViewChild('kpiCases', { static: false }) private _kpiCases: AppCasesKpiDashletComponent;
   @ViewChild('kpiContacts', { static: false }) private _kpiContacts: AppContactsKpiDashletComponent;
@@ -72,7 +74,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this._caseSummary.dashlet.expanded = expanded;
     }
 
-        // expand / collapse - caseProfile
+    // expand / collapse - caseProfile
     if (this._caseProfile) {
       this._caseProfile.expanded = expanded;
     }
@@ -97,14 +99,19 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this._epiCurveTabs.expanded = expanded;
     }
 
-        // expand / collapse - data quality
+    // expand / collapse - data quality
     if (this._dataQuality) {
       this._dataQuality.expanded = expanded;
     }
 
-        // expand / collapse - contact follow-up (tabs)
+    // expand / collapse - contact follow-up (tabs)
     if (this._contactFollowUpTabs) {
       this._contactFollowUpTabs.expanded = expanded;
+    }
+
+    // expand / collapse - contact follow-up (funnel)
+    if (this._contactFollowUpFunnel) {
+      this._contactFollowUpFunnel.expanded = expanded;
     }
 
     // expand / collapse - contactProfile
@@ -150,12 +157,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
       !this._contactFollowUpTabs ||
       this._contactFollowUpTabs.expanded
     ) && (
+      !this._contactFollowUpFunnel ||
+      this._contactFollowUpFunnel.expanded
+    ) && (
       !this._dataQuality ||
       this._dataQuality.expanded
     ) && (
       !this._contactProfile ||
       this._contactProfile.expanded
-      ) && (
+    ) && (
       !this._kpiCases?.dashlet ||
       this._kpiCases.dashlet.expanded
     ) && (
@@ -630,7 +640,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
               );
             }
           },
-            visible: () => DashboardModel.canViewEpiCurveStratifiedByOutcomeDashlet(this._authUser)
+          visible: () => DashboardModel.canViewEpiCurveStratifiedByOutcomeDashlet(this._authUser)
         },
 
         // Export EPI - Reporting Classification

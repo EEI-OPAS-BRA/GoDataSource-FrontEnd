@@ -58,6 +58,6 @@ export const components: any[] = [
   DataCompletenessDashletComponent,
   ContactFollowUpTabsDashletComponent,
   ContactProfileDashletComponent,
-  ContactFollowUpFunnelDashletComponent,
+  ContactFollowUpFunnelDashletComponent
 ];
 

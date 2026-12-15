@@ -128,7 +128,7 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
   distributionChartItems: IBbDonutChartItem[] = [];
   distributionCenterTitle: string = '';
 
-  
+
   // period filter (date of reporting) - empty => everything until the global date filter / today
   period: IV2DateRange = {
     startDate: undefined,
@@ -291,7 +291,7 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
       LocalizationHelper.toMoment(this.globalFilterDate) :
       LocalizationHelper.now();
 
-      
+
     // period label
     this.updatePeriodLabel(referenceDate);
 
@@ -360,7 +360,7 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
     });
   }
 
-    /**
+  /**
    * Period end (end of the selected period or reference date)
    */
   private getPeriodEndDate(referenceDate: Moment): Moment {
@@ -448,7 +448,7 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
     const transitions: IContactFollowUpFunnelTransition[] = [];
     let largestReduction: number = 0;
     let largestIndex: number = -1;
-    for (let index = 0; index < stages.length - 1; index++) {
+    for (let index = 0; index < ContactFollowUpFunnelDashletComponent.SEQUENTIAL_TRANSITIONS; index++) {
       const previous: number = stages[index].count;
       const difference: number = previous - stages[index + 1].count;
       const reduction: number = previous > 0 ? difference / previous : 0;
