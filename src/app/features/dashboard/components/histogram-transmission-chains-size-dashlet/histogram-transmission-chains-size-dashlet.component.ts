@@ -213,7 +213,7 @@ export class HistogramTransmissionChainsSizeDashletComponent implements OnInit, 
    * Indicators: number of chains, active chains, largest, mean and median size
    * - calculated from the same response used by the chart (no extra request)
    */
-    private setIndicators(
+  private setIndicators(
     response: any,
     chains: { length: number }[]
   ): void {

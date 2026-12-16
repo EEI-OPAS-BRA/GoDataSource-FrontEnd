@@ -11,7 +11,7 @@ import { ILabelValuePairModel } from '../../../shared/forms-v2/core/label-value-
  */
 export class EpiCurveHelper {
 
-    // "all years" option value
+  // "all years" option value
   static readonly ALL_YEARS: string = 'ALL';
 
   /**

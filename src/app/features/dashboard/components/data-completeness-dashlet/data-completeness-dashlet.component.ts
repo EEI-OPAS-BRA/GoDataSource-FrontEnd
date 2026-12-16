@@ -65,7 +65,7 @@ export class DataCompletenessDashletComponent implements OnInit, OnDestroy {
   // detect changes
   @Output() detectChanges = new EventEmitter<void>();
 
-    // authenticated user
+  // authenticated user
   private _authUser: UserModel;
 
   // Global filters => Date

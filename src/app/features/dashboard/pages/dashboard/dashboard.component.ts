@@ -72,7 +72,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this._caseSummary.dashlet.expanded = expanded;
     }
 
-        // expand / collapse - caseProfile
+    // expand / collapse - caseProfile
     if (this._caseProfile) {
       this._caseProfile.expanded = expanded;
     }
@@ -97,12 +97,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this._epiCurveTabs.expanded = expanded;
     }
 
-        // expand / collapse - data quality
+    // expand / collapse - data quality
     if (this._dataQuality) {
       this._dataQuality.expanded = expanded;
     }
 
-        // expand / collapse - contact follow-up (tabs)
+    // expand / collapse - contact follow-up (tabs)
     if (this._contactFollowUpTabs) {
       this._contactFollowUpTabs.expanded = expanded;
     }
@@ -155,7 +155,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     ) && (
       !this._contactProfile ||
       this._contactProfile.expanded
-      ) && (
+    ) && (
       !this._kpiCases?.dashlet ||
       this._kpiCases.dashlet.expanded
     ) && (
@@ -630,7 +630,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
               );
             }
           },
-            visible: () => DashboardModel.canViewEpiCurveStratifiedByOutcomeDashlet(this._authUser)
+          visible: () => DashboardModel.canViewEpiCurveStratifiedByOutcomeDashlet(this._authUser)
         },
 
         // Export EPI - Reporting Classification

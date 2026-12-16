@@ -52,7 +52,7 @@ export class EpiCurveOutcomeDashletComponent implements OnInit, OnDestroy {
     this.refreshData();
   }
 
-    get expanded(): boolean {
+  get expanded(): boolean {
     return this._expanded;
   }
 
@@ -70,7 +70,7 @@ export class EpiCurveOutcomeDashletComponent implements OnInit, OnDestroy {
   get embedded(): boolean {
     return this._embedded;
   }
-  
+
   // x axis period token (week / month / day)
   get xAxisPeriodToken(): string {
     return EpiCurveHelper.getAxisPeriodToken(this.viewType);

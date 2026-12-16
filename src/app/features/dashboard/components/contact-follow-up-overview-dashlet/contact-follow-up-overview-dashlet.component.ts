@@ -53,7 +53,7 @@ export class ContactFollowUpOverviewDashletComponent implements OnInit, OnDestro
   get expanded(): boolean {
     return this._expanded;
   }
-  
+
   // displayed inside another card (e.g. tabs of the "contact follow-up" card) ?
   // - hides the title bar and keeps the chart always expanded
   private _embedded: boolean = false;

@@ -51,7 +51,7 @@ export class EpiCurveReportingDashletComponent implements OnInit, OnDestroy {
     this.refreshData();
   }
 
-    get expanded(): boolean {
+  get expanded(): boolean {
     return this._expanded;
   }
 
@@ -69,13 +69,13 @@ export class EpiCurveReportingDashletComponent implements OnInit, OnDestroy {
   get embedded(): boolean {
     return this._embedded;
   }
-  
+
   // x axis period token (week / month / day)
   get xAxisPeriodToken(): string {
     return EpiCurveHelper.getAxisPeriodToken(this.viewType);
   }
 
-  
+
   // year filter (set by the "case evolution over time" card)
   // - null / undefined => all years
   private _filterYear: number;

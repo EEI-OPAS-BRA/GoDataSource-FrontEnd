@@ -86,7 +86,7 @@ export class EpiCurveTabsDashletComponent implements OnInit, OnDestroy {
     }
   }
 
-    /**
+  /**
    * Expand the dashlet and open a specific tab
    * @returns false if the tab isn't visible (no permission)
    */
