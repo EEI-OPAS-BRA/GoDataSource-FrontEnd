@@ -5,7 +5,7 @@ import { Directive, ViewChild } from '@angular/core';
 import { OutbreakDataService } from '../services/data/outbreak.data.service';
 import { UserModel } from '../models/user.model';
 import { AuthDataService } from '../services/data/auth.data.service';
-import { IV2SpreadsheetEditorColumnValidatorRequired, V2SpreadsheetEditorColumn } from '../../shared/components-v2/app-spreadsheet-editor-v2/models/column.model';
+import { IV2SpreadsheetEditorColumnLocation, IV2SpreadsheetEditorColumnValidatorRequired, IV2SpreadsheetEditorEventData, V2SpreadsheetEditorColumn } from '../../shared/components-v2/app-spreadsheet-editor-v2/models/column.model';
 import { CreateViewModifyV2Action } from '../../shared/components-v2/app-create-view-modify-v2/models/action.model';
 import { IV2SpreadsheetEditorEventSave } from '../../shared/components-v2/app-spreadsheet-editor-v2/models/event.model';
 import { ActivatedRoute } from '@angular/router';
@@ -15,6 +15,8 @@ import {
 } from '../../shared/components-v2/app-spreadsheet-editor-v2/app-spreadsheet-editor-v2.component';
 import { V2SpreadsheetEditorColumnToVisibleMandatoryConf } from '../../shared/forms-v2/components/app-form-visible-mandatory-v2/models/visible-mandatory.model';
 import { PersonAndRelatedHelperService } from '../services/helper/person-and-related-helper.service';
+import { PostalCodeDataService, PostalCodeFillStatus } from '../services/data/postal-code.data.service';
+import { AddressModel } from '../models/address.model';
 
 /**
  * Bulk create / modify component
@@ -132,6 +134,9 @@ export abstract class BulkCreateModifyComponent<T, U extends (V2SpreadsheetEdito
   // timers
   private _initializeTimer: number;
   private _initializeRecordsTimer: number;
+
+  // postal code lookups still running
+  private _postalCodeLookupSubscriptions: Subscription[] = [];
 
   /**
    * Constructor
@@ -294,6 +299,10 @@ export abstract class BulkCreateModifyComponent<T, U extends (V2SpreadsheetEdito
 
     // timer - records
     this.stopInitializeRecordsTimer();
+
+    // postal code lookups
+    this._postalCodeLookupSubscriptions.forEach((subscription) => subscription.unsubscribe());
+    this._postalCodeLookupSubscriptions = [];
   }
 
   /**
@@ -323,6 +332,58 @@ export abstract class BulkCreateModifyComponent<T, U extends (V2SpreadsheetEdito
       this.selectedOutbreak,
       visibleMandatoryKey,
       prop
+    );
+  }
+
+  /**
+   * Fill in the main address from the postal code typed
+   */
+  protected fillAddressFromPostalCode(
+    data: IV2SpreadsheetEditorEventData,
+    postalCodeDataService: PostalCodeDataService
+  ): void {
+    const address: AddressModel = data.rowData?.model?.mainAddress;
+    if (!PostalCodeDataService.normalize(address?.postalCode)) {
+      return;
+    }
+
+    // a postal code that can't be found or looked up leaves the address as it is
+    const locationColumn = data.columnsMap['model.mainAddress.locationId']?.columnDefinition as IV2SpreadsheetEditorColumnLocation;
+    this._postalCodeLookupSubscriptions.push(
+      postalCodeDataService
+        .fillAddress(
+          address,
+          {
+            visible: (property) => !!data.columnsMap[`model.mainAddress.${property}`],
+            useOutbreakLocations: locationColumn?.useOutbreakLocations !== false
+          }
+        )
+        .subscribe({
+          next: ({ status, location }) => {
+            if (status !== PostalCodeFillStatus.FILLED) {
+              return;
+            }
+
+            // the grid needs the location to display its name
+            if (location) {
+              data.locationsMap[location.id] = {
+                id: location.id,
+                geoLocation: location.geoLocation,
+                label: location.name + (
+                  location.synonyms?.length < 1 ?
+                    '' :
+                    ` ( ${location.synonymsAsString} )`
+                ),
+                name: location.name
+              };
+            }
+
+            // update grid
+            data.handler.rowValidate(data.rowIndex);
+            data.handler.redraw();
+          },
+          error: () => {}
+        })
     );
   }
 }
