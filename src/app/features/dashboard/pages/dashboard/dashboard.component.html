@@ -245,6 +245,15 @@
       (detectChanges)="detectChanges()">
     </app-epi-curve-tabs-dashlet>
 
+    <!-- Contact follow-up funnel -->
+    <app-contact-follow-up-funnel-dashlet
+      *ngIf="visibleDashlets.ContactFollowUpFunnel"
+      #contactFollowUpFunnel
+      [globalFilterDate]="globalFilterDate"
+      [globalFilterLocationId]="globalFilterLocationId"
+      (detectChanges)="detectChanges()">
+    </app-contact-follow-up-funnel-dashlet>
+
     <!-- Contact follow-up (tabs: follow-up report / cases based on contact status) -->
     <app-contact-follow-up-tabs-dashlet
       *ngIf="visibleDashlets.FollowUpOverview || visibleDashlets.ContactStatus"

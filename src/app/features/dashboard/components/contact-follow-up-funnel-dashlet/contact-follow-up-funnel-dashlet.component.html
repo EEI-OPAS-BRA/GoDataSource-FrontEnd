@@ -1,0 +1,416 @@
+<div
+  class="gd-dashlet-contact-follow-up-funnel"
+  [class.gd-dashlet-contact-follow-up-funnel-expanded]="expanded"
+  fxLayout="column">
+
+  <!-- Title / Description -->
+  <div
+    class="gd-dashlet-contact-follow-up-funnel-top"
+    fxLayout="row" fxLayoutAlign="none center">
+
+    <!-- Title -->
+    <div
+      class="gd-dashlet-contact-follow-up-funnel-top-title"
+      fxFlex>
+      <span>
+        {{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_TITLE' | translate }}
+      </span>
+    </div>
+
+    <!-- Actions -->
+    <div
+      class="gd-dashlet-contact-follow-up-funnel-top-actions"
+      fxGrow="0" fxLayout="row" fxLayoutAlign="end center" fxLayoutGap="0.8rem">
+      <!-- Tooltip -->
+      <app-fancy-tooltip
+        tooltip="LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_TITLE_DESCRIPTION">
+      </app-fancy-tooltip>
+
+      <!-- Expand / Collapse -->
+      <button
+        type="button"
+        mat-icon-button
+        (click)="expanded = !expanded">
+        <mat-icon>expand_more</mat-icon>
+      </button>
+    </div>
+  </div>
+
+  <!-- Expanded -->
+  <div
+    *ngIf="expanded"
+    class="gd-dashlet-contact-follow-up-funnel-bottom">
+    
+    <!-- Selected period -->
+    <div
+      class="gd-dashlet-contact-follow-up-funnel-period"
+      fxLayout="row wrap" fxLayoutAlign="space-between center" fxLayoutGap="1.2rem">
+      <div
+        class="gd-dashlet-contact-follow-up-funnel-period-label"
+        fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="0.8rem">
+        <mat-icon>date_range</mat-icon>
+        <div>
+          <div class="gd-dashlet-contact-follow-up-funnel-period-label-title">{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_PERIOD_LABEL' | translate }}</div>
+          <div
+            *ngIf="periodLabel"
+            class="gd-dashlet-contact-follow-up-funnel-period-label-value">
+            {{ periodLabel.token | translate:periodLabel.params }}
+          </div>
+        </div>
+      </div>
+      <app-form-date-range-v2
+        class="gd-dashlet-contact-follow-up-funnel-period-input"
+        name="contactFollowUpFunnelPeriod"
+        [(ngModel)]="period"
+        (ngModelChange)="changePeriod()">
+      </app-form-date-range-v2>
+    </div>
+
+    <!-- Loading data -->
+    <div
+      *ngIf="displayLoading && !funnel; else funnelLoaded"
+      class="gd-dashlet-contact-follow-up-funnel-loading"
+      fxLayoutAlign="center center">
+      <mat-progress-spinner
+        diameter="24"
+        mode="indeterminate"></mat-progress-spinner>
+    </div>
+
+    <ng-template
+      #funnelLoaded>
+      <!-- Error loading data -->
+      <div
+        *ngIf="loadError && !funnel"
+        class="gd-dashlet-contact-follow-up-funnel-error">
+        {{ 'LNG_PAGE_OUTBREAK_DASHBOARD_LOAD_FAILED' | translate }}
+      </div>
+      
+      <div
+        *ngIf="funnel"
+        class="gd-dashlet-contact-follow-up-funnel-content"
+        [class.gd-dashlet-contact-follow-up-funnel-content-refreshing]="displayLoading">
+
+        <!-- Top indicators -->
+        <div
+          class="gd-dashlet-contact-follow-up-funnel-tiles">
+
+          <!-- Identified -->
+          <div
+            class="gd-dashlet-contact-follow-up-funnel-tile"
+            fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="1rem">
+            <mat-icon class="gd-dashlet-contact-follow-up-funnel-tile-icon">people</mat-icon>
+            <div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-label">{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_IDENTIFIED_LABEL' | translate }}</div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-value">{{ funnel.identified }}</div>
+            </div>
+          </div>
+
+          <!-- Eligible -->
+          <div
+            class="gd-dashlet-contact-follow-up-funnel-tile"
+            fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="1rem">
+            <mat-icon class="gd-dashlet-contact-follow-up-funnel-tile-icon">assignment_turned_in</mat-icon>
+            <div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-label">{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_ELIGIBLE_LABEL' | translate }}</div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-value">{{ funnel.eligible }} <span>({{ funnel.eligibilityPercentage }}%)</span></div>
+            </div>
+          </div>
+
+          <!-- Under follow-up -->
+          <div
+            class="gd-dashlet-contact-follow-up-funnel-tile"
+            fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="1rem">
+            <mat-icon class="gd-dashlet-contact-follow-up-funnel-tile-icon">manage_search</mat-icon>
+            <div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-label">{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_UNDER_FOLLOW_UP_LABEL' | translate }}</div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-value">{{ funnel.startedFollowUp }} <span>({{ funnel.startedFollowUpPercentage }}%)</span></div>
+            </div>
+          </div>
+
+          <!-- Completed -->
+          <div
+            class="gd-dashlet-contact-follow-up-funnel-tile"
+            fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="1rem">
+            <mat-icon class="gd-dashlet-contact-follow-up-funnel-tile-icon">verified_user</mat-icon>
+            <div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-label">{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_COMPLETED_LABEL' | translate }}</div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-value">{{ funnel.completed }} <span>({{ funnel.completedPercentage }}%)</span></div>
+            </div>
+          </div>
+
+          <!-- Lost -->
+          <div
+            class="gd-dashlet-contact-follow-up-funnel-tile gd-dashlet-contact-follow-up-funnel-tile-lost"
+            fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="1rem">
+            <mat-icon class="gd-dashlet-contact-follow-up-funnel-tile-icon">warning</mat-icon>
+            <div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-label">{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_LOST_LABEL' | translate }}</div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-value">{{ funnel.lost }} <span>({{ funnel.lostPercentage }}%)</span></div>
+            </div>
+          </div>
+
+          <!-- Became cases -->
+          <div
+            class="gd-dashlet-contact-follow-up-funnel-tile gd-dashlet-contact-follow-up-funnel-tile-cases"
+            fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="1rem">
+            <mat-icon class="gd-dashlet-contact-follow-up-funnel-tile-icon">local_hospital</mat-icon>
+            <div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-label">{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_BECAME_CASES_LABEL' | translate }}</div>
+              <div class="gd-dashlet-contact-follow-up-funnel-tile-value">{{ funnel.becameCases }} <span>({{ funnel.becameCasesPercentage }}%)</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Follow-up cascade -->
+        <div
+          class="gd-dashlet-contact-follow-up-funnel-section"
+          fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="0.4rem">
+          <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_CASCADE_LABEL' | translate }}</span>
+        </div>
+
+        <div
+          class="gd-dashlet-contact-follow-up-funnel-cascade-scroll">
+
+          <!-- Stages -->
+          <div
+            class="gd-dashlet-contact-follow-up-funnel-cascade">
+            <div
+              *ngFor="let stage of funnel.stages"
+              class="gd-dashlet-contact-follow-up-funnel-stage"
+              [ngClass]="'gd-dashlet-contact-follow-up-funnel-stage-' + stage.number">
+
+              <!-- Arrow (height proportional to the stage) -->
+              <div
+                class="gd-dashlet-contact-follow-up-funnel-stage-area">
+                <div
+                  class="gd-dashlet-contact-follow-up-funnel-stage-arrow"
+                  [style.height.%]="stage.height">
+                  <div class="gd-dashlet-contact-follow-up-funnel-stage-percentage">{{ stage.percentage }}%</div>
+                  <div class="gd-dashlet-contact-follow-up-funnel-stage-fraction">{{ stage.count }} / {{ stage.total }}</div>
+                </div>
+              </div>
+
+              <!-- Name -->
+              <div
+                class="gd-dashlet-contact-follow-up-funnel-stage-name">
+                <div
+                  class="gd-dashlet-contact-follow-up-funnel-stage-name-icons"
+                  fxLayout="row" fxLayoutAlign="center center" fxLayoutGap="0.4rem">
+                  <span class="gd-dashlet-contact-follow-up-funnel-stage-number">{{ stage.number }}</span>
+                  <mat-icon>{{ stage.icon }}</mat-icon>
+                </div>
+                <div>{{ stage.label | translate }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Variation in relation to the previous stage -->
+          <div
+            class="gd-dashlet-contact-follow-up-funnel-transitions">
+            <div
+              class="gd-dashlet-contact-follow-up-funnel-transitions-label">
+              {{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_VARIATION_LABEL' | translate }}
+            </div>
+
+            <div
+              *ngFor="let transition of funnel.transitions"
+              class="gd-dashlet-contact-follow-up-funnel-transition"
+              [ngClass]="'gd-dashlet-contact-follow-up-funnel-transition-' + transition.to"
+              [class.gd-dashlet-contact-follow-up-funnel-transition-largest]="transition.largest"
+              [style.grid-column]="(transition.from * 2) + ' / span 2'">
+              <div class="gd-dashlet-contact-follow-up-funnel-transition-bracket"></div>
+              <div class="gd-dashlet-contact-follow-up-funnel-transition-value">{{ transition.difference > 0 ? '−' : (transition.difference < 0 ? '+' : '') }}{{ transition.difference < 0 ? -transition.difference : transition.difference }}</div>         
+              <div class="gd-dashlet-contact-follow-up-funnel-transition-percentage">({{ transition.percentage }}%)</div>
+              <div
+                *ngIf="transition.largest"
+                class="gd-dashlet-contact-follow-up-funnel-transition-badge">
+                <mat-icon>trending_down</mat-icon>
+                {{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_LARGEST_REDUCTION_LABEL' | translate }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Denominator note -->
+        <div
+          class="gd-dashlet-contact-follow-up-funnel-note"
+          fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="0.6rem">
+          <mat-icon>info</mat-icon>
+          <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_DENOMINATOR_NOTE' | translate:{ identified: funnel.identified, eligible: funnel.eligible } }}</span>
+        </div>
+
+        <!-- Follow-up indicators + distribution by outcome -->
+        <div
+          class="gd-dashlet-contact-follow-up-funnel-panels"
+          fxLayout="row" fxLayout.lt-md="column" fxLayoutAlign="start stretch" fxLayoutGap="1.6rem">
+
+          <!-- Follow-up indicators -->
+          <div
+            class="gd-dashlet-contact-follow-up-funnel-panel"
+            fxFlex="50" fxFlex.lt-md="100">
+            <div
+              class="gd-dashlet-contact-follow-up-funnel-panel-title"
+              fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="0.4rem">
+              <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_INDICATORS_LABEL' | translate }}</span>
+              <app-fancy-tooltip
+                tooltip="LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_INDICATORS_DESCRIPTION">
+              </app-fancy-tooltip>
+            </div>
+
+            <!-- Follow-up rate -->
+            <div
+              class="gd-dashlet-contact-follow-up-funnel-rate"
+              fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="1rem">
+              <mat-icon>track_changes</mat-icon>
+              <div
+                class="gd-dashlet-contact-follow-up-funnel-rate-label"
+                fxFlex>
+                {{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_RATE_FOLLOW_UP_LABEL' | translate }}
+                <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_RATE_FOLLOW_UP_FORMULA' | translate }}</span>
+              </div>
+              <div class="gd-dashlet-contact-follow-up-funnel-rate-value">{{ funnel.startedFollowUpPercentage }}%</div>
+              <div class="gd-dashlet-contact-follow-up-funnel-rate-fraction">({{ funnel.startedFollowUp }} / {{ funnel.eligible }})</div>
+            </div>
+
+            <!-- Completed follow-up rate -->
+            <div
+              class="gd-dashlet-contact-follow-up-funnel-rate"
+              fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="1rem">
+              <mat-icon>verified_user</mat-icon>
+              <div
+                class="gd-dashlet-contact-follow-up-funnel-rate-label"
+                fxFlex>
+                {{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_RATE_COMPLETED_LABEL' | translate }}
+                <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_RATE_COMPLETED_FORMULA' | translate }}</span>
+              </div>
+              <div class="gd-dashlet-contact-follow-up-funnel-rate-value">{{ funnel.completedPercentage }}%</div>
+              <div class="gd-dashlet-contact-follow-up-funnel-rate-fraction">({{ funnel.completed }} / {{ funnel.eligible }})</div>
+            </div>
+
+            <!-- Lost rate -->
+            <div
+              class="gd-dashlet-contact-follow-up-funnel-rate"
+              fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="1rem">
+              <mat-icon>person_remove</mat-icon>
+              <div
+                class="gd-dashlet-contact-follow-up-funnel-rate-label"
+                fxFlex>
+                {{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_RATE_LOST_LABEL' | translate }}
+                <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_RATE_LOST_FORMULA' | translate }}</span>
+              </div>
+              <div class="gd-dashlet-contact-follow-up-funnel-rate-value">{{ funnel.lostPercentage }}%</div>
+              <div class="gd-dashlet-contact-follow-up-funnel-rate-fraction">({{ funnel.lost }} / {{ funnel.eligible }})</div>
+            </div>
+
+            <!-- Conversion to case rate -->
+            <div
+              class="gd-dashlet-contact-follow-up-funnel-rate"
+              fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="1rem">
+              <mat-icon>coronavirus</mat-icon>
+              <div
+                class="gd-dashlet-contact-follow-up-funnel-rate-label"
+                fxFlex>
+                {{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_RATE_CONVERSION_LABEL' | translate }}
+                <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_RATE_CONVERSION_FORMULA' | translate }}</span>
+              </div>
+              <div class="gd-dashlet-contact-follow-up-funnel-rate-value">{{ funnel.becameCasesPercentage }}%</div>
+              <div class="gd-dashlet-contact-follow-up-funnel-rate-fraction">({{ funnel.becameCases }} / {{ funnel.eligible }})</div>
+            </div>
+
+            <!-- Last update + source -->
+            <div
+              class="gd-dashlet-contact-follow-up-funnel-panel-footer"
+              fxLayout="row wrap" fxLayoutAlign="start center" fxLayoutGap="0.6rem">
+              <mat-icon>schedule</mat-icon>
+              <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_LAST_UPDATE_LABEL' | translate:{ date: funnel.lastUpdate } }}</span>
+              <span>|</span>
+              <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_SOURCE_LABEL' | translate }}</span>
+            </div>
+          </div>
+
+          <!-- Distribution of eligible contacts by outcome -->
+          <div
+            class="gd-dashlet-contact-follow-up-funnel-panel"
+            fxFlex fxFlex.lt-md="100">
+            <div
+              class="gd-dashlet-contact-follow-up-funnel-panel-title"
+              fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="0.4rem">
+              <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_DISTRIBUTION_LABEL' | translate }}</span>
+              <app-fancy-tooltip
+                tooltip="LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_DISTRIBUTION_DESCRIPTION">
+              </app-fancy-tooltip>
+            </div>
+
+            <!-- No data -->
+            <div
+              *ngIf="funnel.eligible < 1; else distributionHasData"
+              class="gd-dashlet-contact-follow-up-funnel-no-data">
+              {{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_NO_DATA_LABEL' | translate }}
+            </div>
+
+            <!-- Chart + table -->
+            <ng-template
+              #distributionHasData>
+              <div
+                fxLayout="row" fxLayout.lt-lg="column" fxLayoutAlign="start center" fxLayoutGap="1.6rem">
+
+                <!-- Chart -->
+                <div
+                  class="gd-dashlet-contact-follow-up-funnel-distribution-chart"
+                  fxFlex="40" fxFlex.lt-lg="100">
+                  <app-bb-donut-chart
+                    [items]="distributionChartItems"
+                    [centerTitle]="distributionCenterTitle">
+                  </app-bb-donut-chart>
+                </div>
+
+                <!-- Table -->
+                <div
+                  fxFlex fxFlex.lt-lg="100">
+                  <table
+                    class="gd-dashlet-contact-follow-up-funnel-table">
+                    <thead>
+                      <tr>
+                        <th>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_DISTRIBUTION_OUTCOME_LABEL' | translate }}</th>
+                        <th class="gd-dashlet-contact-follow-up-funnel-table-number">n</th>
+                        <th class="gd-dashlet-contact-follow-up-funnel-table-number">%</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        *ngFor="let row of distributionRows">
+                        <td>
+                          <span
+                            class="gd-dashlet-contact-follow-up-funnel-table-color"
+                            [style.backgroundColor]="row.color"></span>
+                          {{ row.label }}
+                        </td>
+                        <td class="gd-dashlet-contact-follow-up-funnel-table-number">{{ row.count }}</td>
+                        <td class="gd-dashlet-contact-follow-up-funnel-table-number">{{ row.percentage }}</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_TOTAL_ELIGIBLE_LABEL' | translate }}</td>
+                        <td class="gd-dashlet-contact-follow-up-funnel-table-number">{{ funnel.eligible }}</td>
+                        <td class="gd-dashlet-contact-follow-up-funnel-table-number">100.0</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Note -->
+              <div
+                class="gd-dashlet-contact-follow-up-funnel-note"
+                fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="0.6rem">
+                <mat-icon>info</mat-icon>
+                <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_DISTRIBUTION_NOTE' | translate }}</span>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+      </div>
+    </ng-template>
+  </div>
+</div>

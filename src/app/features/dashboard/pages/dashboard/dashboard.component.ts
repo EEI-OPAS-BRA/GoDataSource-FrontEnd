@@ -12,6 +12,7 @@ import { RequestFilterOperator, RequestQueryBuilder } from '../../../../core/hel
 import { DashboardModel } from '../../../../core/models/dashboard.model';
 import { ContactModel } from '../../../../core/models/contact.model';
 import { CaseModel } from '../../../../core/models/case.model';
+import { PERMISSION } from '../../../../core/models/permission.model';
 import { AuthDataService } from '../../../../core/services/data/auth.data.service';
 import { UserModel } from '../../../../core/models/user.model';
 import { ExportDataExtension, ExportDataMethod } from '../../../../core/services/helper/models/dialog-v2.model';
@@ -34,6 +35,7 @@ import { CasesHospitalizedPieChartDashletComponent } from '../../components/case
 import { HistogramTransmissionChainsSizeDashletComponent } from '../../components/histogram-transmission-chains-size-dashlet/histogram-transmission-chains-size-dashlet.component';
 import { EpiCurveTab, EpiCurveTabsDashletComponent } from '../../components/epi-curve-tabs-dashlet/epi-curve-tabs-dashlet.component';
 import { ContactFollowUpTabsDashletComponent } from '../../components/contact-follow-up-tabs-dashlet/contact-follow-up-tabs-dashlet.component';
+import { ContactFollowUpFunnelDashletComponent } from '../../components/contact-follow-up-funnel-dashlet/contact-follow-up-funnel-dashlet.component';
 import { I18nService } from '../../../../core/services/helper/i18n.service';
 import { ReferenceDataHelperService } from '../../../../core/services/helper/reference-data-helper.service';
 import { LocalizationHelper, Moment } from '../../../../core/helperClasses/localization-helper';
@@ -55,6 +57,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   @ViewChild('cotHistogram', { static: false }) private _cotHistogram: HistogramTransmissionChainsSizeDashletComponent;
   @ViewChild('epiCurveTabs', { static: false }) private _epiCurveTabs: EpiCurveTabsDashletComponent;
   @ViewChild('contactFollowUpTabs', { static: false }) private _contactFollowUpTabs: ContactFollowUpTabsDashletComponent;
+  @ViewChild('contactFollowUpFunnel', { static: false }) private _contactFollowUpFunnel: ContactFollowUpFunnelDashletComponent;
   @ViewChild('kpiSection', { static: false }) private _kpiSection: ElementRef;
   @ViewChild('kpiCases', { static: false }) private _kpiCases: AppCasesKpiDashletComponent;
   @ViewChild('kpiContacts', { static: false }) private _kpiContacts: AppContactsKpiDashletComponent;
@@ -107,6 +110,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this._contactFollowUpTabs.expanded = expanded;
     }
 
+    // expand / collapse - contact follow-up (funnel)
+    if (this._contactFollowUpFunnel) {
+      this._contactFollowUpFunnel.expanded = expanded;
+    }
+
     // expand / collapse - contactProfile
     if (this._contactProfile) {
       this._contactProfile.expanded = expanded;
@@ -149,6 +157,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
     ) && (
       !this._contactFollowUpTabs ||
       this._contactFollowUpTabs.expanded
+    ) && (
+      !this._contactFollowUpFunnel ||
+      this._contactFollowUpFunnel.expanded
     ) && (
       !this._dataQuality ||
       this._dataQuality.expanded
@@ -241,6 +252,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     KPICOT: boolean
     DataQuality: boolean,
     ContactProfile: boolean,
+    ContactFollowUpFunnel: boolean,
   } = {
       Overview: false,
       CaseSummary: false,
@@ -257,7 +269,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
       KPIContacts: false,
       KPICOT: false,
       DataQuality: false,
-      ContactProfile: false
+      ContactProfile: false,
+      ContactFollowUpFunnel: false
     };
 
   /**
@@ -296,6 +309,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
       DataQuality: CaseModel.canList(this._authUser),
       ContactProfile: ContactModel.canList(this._authUser),
       ContactStatus: DashboardModel.canViewContactStatusReportDashlet(this._authUser),
+      ContactFollowUpFunnel: ContactModel.canList(this._authUser) &&
+        CaseModel.canList(this._authUser) &&
+        !!this._authUser?.hasPermissions(PERMISSION.CONTACT_COUNT_SUCCESSFUL_FOLLOW_UPS),
 
       // KPI - cases
       KPICases: DashboardModel.canViewCaseDeceasedDashlet(this._authUser) ||
