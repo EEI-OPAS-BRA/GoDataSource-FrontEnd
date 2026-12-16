@@ -79,6 +79,12 @@
       padding: 0.8rem 0;
     }
 
+    .gd-dashlet-contact-follow-up-funnel-error {
+      color: var(--gd-danger, #D72631);
+      padding: 1.6rem 0;
+      text-align: center;
+    }
+
     .gd-dashlet-contact-follow-up-funnel-content {
       &.gd-dashlet-contact-follow-up-funnel-content-refreshing {
         opacity: 0.5;

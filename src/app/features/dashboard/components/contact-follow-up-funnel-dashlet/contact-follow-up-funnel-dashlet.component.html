@@ -78,6 +78,13 @@
 
     <ng-template
       #funnelLoaded>
+      <!-- Error loading data -->
+      <div
+        *ngIf="loadError && !funnel"
+        class="gd-dashlet-contact-follow-up-funnel-error">
+        {{ 'LNG_PAGE_OUTBREAK_DASHBOARD_LOAD_FAILED' | translate }}
+      </div>
+      
       <div
         *ngIf="funnel"
         class="gd-dashlet-contact-follow-up-funnel-content"
@@ -159,9 +166,6 @@
           class="gd-dashlet-contact-follow-up-funnel-section"
           fxLayout="row" fxLayoutAlign="start center" fxLayoutGap="0.4rem">
           <span>{{ 'LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_CASCADE_LABEL' | translate }}</span>
-          <app-fancy-tooltip
-            tooltip="LNG_PAGE_DASHBOARD_CONTACT_FOLLOW_UP_FUNNEL_CASCADE_DESCRIPTION">
-          </app-fancy-tooltip>
         </div>
 
         <div

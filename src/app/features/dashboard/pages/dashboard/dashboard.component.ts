@@ -12,6 +12,7 @@ import { RequestFilterOperator, RequestQueryBuilder } from '../../../../core/hel
 import { DashboardModel } from '../../../../core/models/dashboard.model';
 import { ContactModel } from '../../../../core/models/contact.model';
 import { CaseModel } from '../../../../core/models/case.model';
+import { PERMISSION } from '../../../../core/models/permission.model';
 import { AuthDataService } from '../../../../core/services/data/auth.data.service';
 import { UserModel } from '../../../../core/models/user.model';
 import { ExportDataExtension, ExportDataMethod } from '../../../../core/services/helper/models/dialog-v2.model';
@@ -251,6 +252,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     KPICOT: boolean
     DataQuality: boolean,
     ContactProfile: boolean,
+    ContactFollowUpFunnel: boolean,
   } = {
       Overview: false,
       CaseSummary: false,
@@ -267,7 +269,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
       KPIContacts: false,
       KPICOT: false,
       DataQuality: false,
-      ContactProfile: false
+      ContactProfile: false,
+      ContactFollowUpFunnel: false
     };
 
   /**
@@ -306,6 +309,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
       DataQuality: CaseModel.canList(this._authUser),
       ContactProfile: ContactModel.canList(this._authUser),
       ContactStatus: DashboardModel.canViewContactStatusReportDashlet(this._authUser),
+      ContactFollowUpFunnel: ContactModel.canList(this._authUser) &&
+        CaseModel.canList(this._authUser) &&
+        !!this._authUser?.hasPermissions(PERMISSION.CONTACT_COUNT_SUCCESSFUL_FOLLOW_UPS),
 
       // KPI - cases
       KPICases: DashboardModel.canViewCaseDeceasedDashlet(this._authUser) ||

@@ -4,6 +4,8 @@ import { OutbreakDataService } from '../../../../core/services/data/outbreak.dat
 import { OutbreakModel } from '../../../../core/models/outbreak.model';
 import { ContactDataService } from '../../../../core/services/data/contact.data.service';
 import { CaseDataService } from '../../../../core/services/data/case.data.service';
+import { FollowUpsDataService } from '../../../../core/services/data/follow-ups.data.service';
+import { MetricContactsWithSuccessfulFollowUp } from '../../../../core/models/metrics/metric.contacts-with-success-follow-up.model';
 import { DebounceTimeCaller } from '../../../../core/helperClasses/debounce-time-caller';
 import { RequestQueryBuilder } from '../../../../core/helperClasses/request-query-builder';
 import { LocalizationHelper, Moment } from '../../../../core/helperClasses/localization-helper';
@@ -122,6 +124,7 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
   // data
   funnel: IContactFollowUpFunnel = null;
   displayLoading: boolean = false;
+  loadError: boolean = false;
 
   // distribution of eligible contacts by outcome
   distributionRows: IContactFollowUpFunnelDistributionRow[] = [];
@@ -182,6 +185,7 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
     private outbreakDataService: OutbreakDataService,
     private contactDataService: ContactDataService,
     private caseDataService: CaseDataService,
+    private followUpsDataService: FollowUpsDataService,
     private i18nService: I18nService
   ) {}
 
@@ -275,6 +279,37 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
   }
 
   /**
+   * Eligible contacts with at least one performed follow-up (visit) in the period
+   * - follow-up date inside the period
+   * - contact filters (date of reporting + location + eligible) applied through the "contact" relation
+   */
+  private buildFollowedUpQuery(referenceDate: Moment): RequestQueryBuilder {
+    const qb = new RequestQueryBuilder();
+
+    // follow-up date
+    qb.filter.byDateRange(
+      'date', {
+        startDate: this.period?.startDate ?
+          LocalizationHelper.toMoment(this.period.startDate).clone().startOf('day').format() :
+          undefined,
+        endDate: this.getPeriodEndDate(referenceDate).format()
+      }
+    );
+
+    // same contacts as the eligible stage
+    qb.include('contact').queryBuilder.merge(
+      this.buildQuery(referenceDate, {
+        'followUp.startDate': {
+          neq: null
+        }
+      })
+    );
+
+    // finished
+    return qb;
+  }
+
+  /**
    * Refresh data
    */
   refreshData(): void {
@@ -325,7 +360,8 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
       lost: this.contactDataService.getContactsCount(this._outbreakId, this.buildQuery(referenceDate, {
         'followUp.status': ContactFollowUpFunnelDashletComponent.FOLLOW_UP_STATUS.LOST
       })),
-      becameCases: this.caseDataService.getCasesCount(this._outbreakId, this.buildQuery(referenceDate, becameCasesCondition))
+      becameCases: this.caseDataService.getCasesCount(this._outbreakId, this.buildQuery(referenceDate, becameCasesCondition)),
+      followedUp: this.followUpsDataService.getContactsWithSuccessfulFollowUp(this._outbreakId, this.buildFollowedUpQuery(referenceDate))
     }).subscribe({
       next: (data: {
         contacts: IBasicCount,
@@ -333,17 +369,20 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
         underFollowUp: IBasicCount,
         completed: IBasicCount,
         lost: IBasicCount,
-        becameCases: IBasicCount
+        becameCases: IBasicCount,
+        followedUp: MetricContactsWithSuccessfulFollowUp
       }) => {
         // set data
         this._dataSubscriber = null;
+        this.loadError = false;
         this.funnel = this.buildFunnel(
           data.contacts?.count || 0,
           data.contactsEligible?.count || 0,
           data.underFollowUp?.count || 0,
           data.completed?.count || 0,
           data.lost?.count || 0,
-          data.becameCases?.count || 0
+          data.becameCases?.count || 0,
+          data.followedUp?.contactsWithSuccessfulFollowupsCount || 0
         );
         this.buildDistribution();
         this.displayLoading = false;
@@ -352,6 +391,7 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
       error: () => {
         // finished
         this._dataSubscriber = null;
+        this.loadError = true;
         this.funnel = null;
         this.buildDistribution();
         this.displayLoading = false;
@@ -420,17 +460,19 @@ export class ContactFollowUpFunnelDashletComponent implements OnInit, OnDestroy 
     stillUnderFollowUp: number,
     completed: number,
     lost: number,
-    becameCases: number
+    becameCases: number,
+    followedUp: number
   ): IContactFollowUpFunnel {
     // contacts that became cases are part of the identified and eligible contacts
     const identified: number = contacts + becameCases;
     const eligible: number = contactsEligible + becameCases;
 
-    // started follow-up = still under follow-up + completed + lost + became cases
-    const startedFollowUp: number = stillUnderFollowUp + completed + lost + becameCases;
+    // started follow-up = eligible contacts with at least one performed visit in the period + became cases
+    // (converted contacts are no longer contacts, so their visits are not counted by the follow-up endpoint)
+    const startedFollowUp: number = Math.min(followedUp + becameCases, eligible);
 
-    // eligible contacts without one of the statuses above
-    const otherEligible: number = Math.max(eligible - startedFollowUp, 0);
+    // eligible contacts without one of the statuses used in the distribution
+    const otherEligible: number = Math.max(eligible - (stillUnderFollowUp + completed + lost + becameCases), 0);
 
     // stages
     // - stage 2 => % of identified
