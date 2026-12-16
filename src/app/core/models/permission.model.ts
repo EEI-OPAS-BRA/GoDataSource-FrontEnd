@@ -182,6 +182,14 @@ export enum PERMISSION {
   TEAM_NOTIFICATION_MODIFY = 'team_notification_modify',
   TEAM_NOTIFICATION_DELETE = 'team_notification_delete',
 
+  // whatsapp messages
+  WHATSAPP_MESSAGE_LIST = 'whatsapp_message_list',
+  WHATSAPP_MESSAGE_VIEW = 'whatsapp_message_view',
+  WHATSAPP_MESSAGE_CREATE = 'whatsapp_message_create',
+  WHATSAPP_MESSAGE_MODIFY = 'whatsapp_message_modify',
+  WHATSAPP_MESSAGE_DELETE = 'whatsapp_message_delete',
+  WHATSAPP_MESSAGE_SEND = 'whatsapp_message_send',
+
   // clusters
   CLUSTER_LIST = 'cluster_list',
   CLUSTER_VIEW = 'cluster_view',
@@ -465,6 +473,8 @@ export enum PERMISSION {
 
   // dashboard
   DASHBOARD_VIEW_CASE_SUMMARY_DASHLET = 'dashboard_view_case_summary_dashlet',
+  DASHBOARD_VIEW_QUESTIONNAIRE_DASHBOARD = 'dashboard_view_questionnaire_dashboard',
+  DASHBOARD_MODIFY_QUESTIONNAIRE_DASHBOARD = 'dashboard_modify_questionnaire_dashboard',
   DASHBOARD_VIEW_CASE_PER_LOCATION_LEVEL_DASHLET = 'dashboard_view_case_per_location_level_dashlet',
   DASHBOARD_VIEW_CASE_HOSPITALIZED_PIE_CHART_DASHLET = 'dashboard_view_case_hospitalized_pie_chart_dashlet',
   DASHBOARD_VIEW_COT_SIZE_HISTOGRAM_DASHLET = 'dashboard_view_cot_size_histogram_dashlet',

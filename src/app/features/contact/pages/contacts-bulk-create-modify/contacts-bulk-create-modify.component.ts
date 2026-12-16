@@ -37,6 +37,7 @@ import { AppMessages } from '../../../../core/enums/app-messages.enum';
 import { BulkCacheHelperService } from '../../../../core/services/helper/bulk-cache-helper.service';
 import { ReferenceDataHelperService } from '../../../../core/services/helper/reference-data-helper.service';
 import { PersonAndRelatedHelperService } from '../../../../core/services/helper/person-and-related-helper.service';
+import { PostalCodeDataService } from '../../../../core/services/data/postal-code.data.service';
 import { V2SpreadsheetEditorColumnToVisibleMandatoryConf } from '../../../../shared/forms-v2/components/app-form-visible-mandatory-v2/models/visible-mandatory.model';
 import { LocalizationHelper } from '../../../../core/helperClasses/localization-helper';
 import { BulkQuestionnaireHelper, IBulkFlatQuestion } from '../../../../core/helperClasses/bulk-questionnaire-helper';
@@ -107,7 +108,8 @@ export class ContactsBulkCreateModifyComponent extends BulkCreateModifyComponent
     protected router: Router,
     protected bulkCacheHelperService: BulkCacheHelperService,
     protected referenceDataHelperService: ReferenceDataHelperService,
-    protected personAndRelatedHelperService: PersonAndRelatedHelperService
+    protected personAndRelatedHelperService: PersonAndRelatedHelperService,
+    protected postalCodeDataService: PostalCodeDataService
   ) {
     // parent
     super(
@@ -534,6 +536,7 @@ export class ContactsBulkCreateModifyComponent extends BulkCreateModifyComponent
       }, {
         type: V2SpreadsheetEditorColumnType.TEXT,
         label: 'LNG_ADDRESS_FIELD_LABEL_POSTAL_CODE',
+        visible: this.selectedOutbreak?.enablePostalCode !== false,
         visibleMandatory: {
           key: this.personAndRelatedHelperService.contact.visibleMandatoryKey,
           field: 'addresses.postalCode'
@@ -541,6 +544,10 @@ export class ContactsBulkCreateModifyComponent extends BulkCreateModifyComponent
         field: 'model.mainAddress.postalCode',
         change: (data) => {
           this.setAddressDate(data);
+          this.fillAddressFromPostalCode(
+            data,
+            this.postalCodeDataService
+          );
         }
       }, {
         type: V2SpreadsheetEditorColumnType.TEXT,
@@ -550,6 +557,50 @@ export class ContactsBulkCreateModifyComponent extends BulkCreateModifyComponent
           field: 'addresses.addressLine1'
         },
         field: 'model.mainAddress.addressLine1',
+        change: (data) => {
+          this.setAddressDate(data);
+        }
+      }, {
+        type: V2SpreadsheetEditorColumnType.TEXT,
+        label: 'LNG_ADDRESS_FIELD_LABEL_LOGRADOURO',
+        visibleMandatory: {
+          key: this.personAndRelatedHelperService.contact.visibleMandatoryKey,
+          field: 'addresses.logradouro'
+        },
+        field: 'model.mainAddress.logradouro',
+        change: (data) => {
+          this.setAddressDate(data);
+        }
+      }, {
+        type: V2SpreadsheetEditorColumnType.TEXT,
+        label: 'LNG_ADDRESS_FIELD_LABEL_NUMERO',
+        visibleMandatory: {
+          key: this.personAndRelatedHelperService.contact.visibleMandatoryKey,
+          field: 'addresses.numero'
+        },
+        field: 'model.mainAddress.numero',
+        change: (data) => {
+          this.setAddressDate(data);
+        }
+      }, {
+        type: V2SpreadsheetEditorColumnType.TEXT,
+        label: 'LNG_ADDRESS_FIELD_LABEL_COMPLEMENTO',
+        visibleMandatory: {
+          key: this.personAndRelatedHelperService.contact.visibleMandatoryKey,
+          field: 'addresses.complemento'
+        },
+        field: 'model.mainAddress.complemento',
+        change: (data) => {
+          this.setAddressDate(data);
+        }
+      }, {
+        type: V2SpreadsheetEditorColumnType.TEXT,
+        label: 'LNG_ADDRESS_FIELD_LABEL_BAIRRO',
+        visibleMandatory: {
+          key: this.personAndRelatedHelperService.contact.visibleMandatoryKey,
+          field: 'addresses.bairro'
+        },
+        field: 'model.mainAddress.bairro',
         change: (data) => {
           this.setAddressDate(data);
         }

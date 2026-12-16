@@ -77,6 +77,10 @@ export class AddressModel {
       !!address.city ||
       !!address.postalCode ||
       !!address.addressLine1 ||
+      !!address.logradouro ||
+      !!address.numero ||
+      !!address.complemento ||
+      !!address.bairro ||
       !!address.emailAddress || (
         typeof address.geoLocation?.lat === 'number' &&
         typeof address.geoLocation?.lng === 'number'

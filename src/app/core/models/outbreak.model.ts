@@ -87,6 +87,7 @@ export class OutbreakModel
   allowQuestionnaireInBulkModify: boolean;
   optionalCaseContactAddressFields: boolean;
   preventAddressDeletion: boolean;
+  enablePostalCode: boolean;
 
   generateFollowUpsOverwriteExisting: boolean;
   generateFollowUpsKeepTeamAssignment: boolean;
@@ -194,6 +195,7 @@ export class OutbreakModel
     this.allowQuestionnaireInBulkModify = _.get(data, 'allowQuestionnaireInBulkModify', false);
     this.optionalCaseContactAddressFields = _.get(data, 'optionalCaseContactAddressFields', false);
     this.preventAddressDeletion = _.get(data, 'preventAddressDeletion', false);
+    this.enablePostalCode = _.get(data, 'enablePostalCode', true);
     this.generateFollowUpsOverwriteExisting = _.get(data, 'generateFollowUpsOverwriteExisting', false);
     this.generateFollowUpsKeepTeamAssignment = _.get(data, 'generateFollowUpsKeepTeamAssignment', true);
     this.generateFollowUpsTeamAssignmentAlgorithm = _.get(data, 'generateFollowUpsTeamAssignmentAlgorithm', Constants.FOLLOWUP_GENERATION_TEAM_ASSIGNMENT_ALGORITHM.ROUND_ROBIN_ALL_TEAMS.value);
