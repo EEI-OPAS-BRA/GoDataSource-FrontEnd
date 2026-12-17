@@ -2384,8 +2384,12 @@ export class ContactsListComponent
                         validators: {
                           required: () => true
                         }
-                      }
+                      },
+                      this.personAndRelatedHelperService.followUp.discardedCaseFollowUpsExportInput()
                     ]
+                  },
+                  formDataPrefilter: (formData, qb) => {
+                    this.personAndRelatedHelperService.followUp.discardedCaseFollowUpsExportPrefilter(formData, qb);
                   }
                 }
               });

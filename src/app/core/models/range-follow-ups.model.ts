@@ -11,6 +11,7 @@ import { ContactOfContactModel } from './contact-of-contact.model';
 export class RangeFollowUpsModel {
   person: ContactOfContactModel | ContactModel | CaseModel;
   followUps: FollowUpModel[];
+  discardedCase: boolean;
 
   constructor(data = null) {
     const contactData = _.get(data, 'contact');
@@ -32,5 +33,6 @@ export class RangeFollowUpsModel {
     this.followUps = _.map(_.get(data, 'followUps'), (followUpData) => {
       return new FollowUpModel(followUpData, false);
     });
+    this.discardedCase = _.get(data, 'discardedCase', false);
   }
 }
