@@ -35,26 +35,32 @@
   }
 }
 
-// dashboard grid: 4 columns (small = 1, half = 2, full = all)
+// dashboard grid: 12 columns (small = 3, third = 4, half = 6, full = all)
 .gd-od-card {
-  grid-column: span 2;
+  grid-column: span 6;
 }
 
 .gd-od-card-full {
   grid-column: 1 / -1;
 }
 
-.gd-od-card-small {
-  grid-column: span 1;
+.gd-od-card-third {
+  grid-column: span 4;
 }
 
+.gd-od-card-small {
+  grid-column: span 3;
+}
+
+// narrower screens: charts take the whole row, small cards half of it
 @media (max-width: 1100px) {
-  .gd-od-card {
+  .gd-od-card,
+  .gd-od-card-third {
     grid-column: 1 / -1;
   }
 
   .gd-od-card-small {
-    grid-column: span 1;
+    grid-column: span 6;
   }
 }
 

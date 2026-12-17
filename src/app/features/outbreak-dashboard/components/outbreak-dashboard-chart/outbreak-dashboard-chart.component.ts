@@ -18,6 +18,7 @@ import {
   IOutbreakDashboardSeries,
   IOutbreakDashboardStatistics,
   IOutbreakDashboardVariable,
+  OutbreakDashboardChartSize,
   OutbreakDashboardModel
 } from '../../../../core/models/outbreak-dashboard.model';
 import { I18nService } from '../../../../core/services/helper/i18n.service';
@@ -126,15 +127,15 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
   }
 
   /**
-   * Text of the action that changes the size (charts: half <=> full; cards: small => half => full => small)
+   * Text of the action that changes the size (charts: half => full => third => half; cards: small => half => full => small)
    */
   get nextSizeToken(): string {
-    if (this.isCard) {
-      return this.chart.size === 'small' ?
-        'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_HALF_WIDTH' :
-        (this.chart.size === 'half' ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_FULL_WIDTH' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_SMALL_WIDTH');
-    }
-    return this.chart?.size === 'full' ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_HALF_WIDTH' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_FULL_WIDTH';
+    const next: OutbreakDashboardChartSize = OutbreakDashboardModel.nextSize(this.chart);
+    return next === 'small' ?
+      'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_SMALL_WIDTH' :
+      (next === 'third' ?
+        'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_THIRD_WIDTH' :
+        (next === 'half' ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_HALF_WIDTH' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_FULL_WIDTH'));
   }
 
   /**

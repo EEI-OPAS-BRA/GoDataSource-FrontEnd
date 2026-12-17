@@ -105,8 +105,10 @@ export type OutbreakDashboardDateGroup = 'day' | 'week' | 'month';
 
 /**
  * Size of a chart in the dashboard
+ * - charts: third, half or full width
+ * - cards: small (a quarter), half or full width
  */
-export type OutbreakDashboardChartSize = 'small' | 'half' | 'full';
+export type OutbreakDashboardChartSize = 'small' | 'third' | 'half' | 'full';
 
 /**
  * Ranges of the numbers
@@ -406,6 +408,18 @@ export class OutbreakDashboardModel {
    */
   static newChartId(): string {
     return `c${Date.now().toString(36)}${Math.random().toString(36).substring(2, 7)}`;
+  }
+
+  /**
+   * Next size of a chart in the dashboard
+   * - charts: half => full => third => half
+   * - cards: small => half => full => small
+   */
+  static nextSize(chart: IOutbreakDashboardChart): OutbreakDashboardChartSize {
+    if (chart?.chart === 'card') {
+      return chart.size === 'small' ? 'half' : (chart.size === 'half' ? 'full' : 'small');
+    }
+    return chart?.size === 'half' ? 'full' : (chart?.size === 'full' ? 'third' : 'half');
   }
 
   /**

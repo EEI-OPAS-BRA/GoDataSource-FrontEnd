@@ -200,6 +200,9 @@
         <mat-button-toggle *ngIf="item.chart.chart === 'card'" value="small">
           <mat-icon>crop_square</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_SMALL' | translate}}
         </mat-button-toggle>
+        <mat-button-toggle *ngIf="item.chart.chart !== 'card'" value="third">
+          <mat-icon>view_week</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_THIRD' | translate}}
+        </mat-button-toggle>
         <mat-button-toggle value="half">
           <mat-icon>view_column</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_HALF' | translate}}
         </mat-button-toggle>
