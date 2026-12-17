@@ -1,0 +1,514 @@
+@import 'mixins';
+
+/* Contact Follow-up Funnel Dashlet */
+.gd-dashlet-contact-follow-up-funnel {
+  background-color: var(--gd-background);
+  @include border-radius(0.4rem);
+  @include box-shadow(0 0.2rem 0.1rem -0.1rem rgb(0, 0, 0, 0.2),
+                      0 0.1rem 0.1rem 0 rgb(0, 0, 0, 0.14),
+                      0 0.1rem 0.3rem 0 rgb(0, 0, 0, 0.12));
+
+  /* Stage colors (option B: Go.Data green gradient for the flow, orange / red for bad outcomes) */
+  --gd-funnel-lost: #ED7D31; // Constants.DEFAULT_COLOR_CHART_CASE_FROM_CONTACT_LOST_TO_FOLLOW_UP
+  --gd-funnel-lost-text: #C05A12;
+  --gd-funnel-cases: var(--gd-danger, #D72631);
+
+  /* Top */
+  .gd-dashlet-contact-follow-up-funnel-top {
+    padding: 0.8rem 1.6rem;
+
+    .gd-dashlet-contact-follow-up-funnel-top-title {
+      color: var(--gd-primary);
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+
+    .gd-dashlet-contact-follow-up-funnel-top-actions {
+      .mat-icon-button {
+        font-size: 2rem;
+        height: 2.4rem;
+        min-width: 2.4rem;
+        padding: 0.4rem;
+        width: 2.4rem;
+
+        .mat-icon {
+          font-size: 1.6rem;
+          @include transition(all 0.24s ease-in-out 0s);
+        }
+      }
+    }
+  }
+
+  /* Bottom */
+  .gd-dashlet-contact-follow-up-funnel-bottom {
+    padding: 0.8rem 1.6rem 1.6rem;
+        /* Selected period */
+    .gd-dashlet-contact-follow-up-funnel-period {
+      margin-bottom: 1.2rem;
+
+      .gd-dashlet-contact-follow-up-funnel-period-label {
+        border: 0.1rem solid rgba(var(--gd-secondary-rgb), 0.35);
+        @include border-radius(0.4rem);
+        padding: 0.6rem 1.2rem;
+
+        .mat-icon {
+          color: var(--gd-primary);
+          flex: none;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-period-label-title {
+          color: var(--gd-secondary);
+          font-size: 1.2rem;
+          line-height: 1.2;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-period-label-value {
+          color: var(--gd-text);
+          font-weight: 700;
+          line-height: 1.3;
+        }
+      }
+
+      .gd-dashlet-contact-follow-up-funnel-period-input {
+        flex: 0 1 36rem;
+        min-width: 0;
+      }
+    }
+
+    .gd-dashlet-contact-follow-up-funnel-loading {
+      padding: 0.8rem 0;
+    }
+
+    .gd-dashlet-contact-follow-up-funnel-error {
+      color: var(--gd-danger, #D72631);
+      padding: 1.6rem 0;
+      text-align: center;
+    }
+
+    .gd-dashlet-contact-follow-up-funnel-content {
+      &.gd-dashlet-contact-follow-up-funnel-content-refreshing {
+        opacity: 0.5;
+      }
+    }
+
+    /* Top indicators */
+    .gd-dashlet-contact-follow-up-funnel-tiles {
+      display: grid;
+      gap: 1.2rem;
+      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+
+      .gd-dashlet-contact-follow-up-funnel-tile {
+        border: 0.1rem solid rgba(var(--gd-secondary-rgb), 0.35);
+        @include border-radius(0.4rem);
+        padding: 1rem 1.2rem;
+
+        .gd-dashlet-contact-follow-up-funnel-tile-icon {
+          color: var(--gd-primary);
+          flex: none;
+          font-size: 2.8rem;
+          height: 2.8rem;
+          width: 2.8rem;
+        }
+
+        > div {
+          min-width: 0;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-tile-label {
+          color: var(--gd-secondary);
+          font-size: 1.2rem;
+          line-height: 1.3;
+          overflow-wrap: anywhere;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-tile-value {
+          color: var(--gd-text);
+          font-size: 2rem;
+          font-weight: 700;
+          line-height: 1.3;
+
+          span {
+            font-size: 1.6rem;
+          }
+        }
+
+        &.gd-dashlet-contact-follow-up-funnel-tile-lost {
+          .gd-dashlet-contact-follow-up-funnel-tile-icon,
+          .gd-dashlet-contact-follow-up-funnel-tile-label,
+          .gd-dashlet-contact-follow-up-funnel-tile-value {
+            color: var(--gd-funnel-lost-text);
+          }
+        }
+
+        &.gd-dashlet-contact-follow-up-funnel-tile-cases {
+          .gd-dashlet-contact-follow-up-funnel-tile-icon,
+          .gd-dashlet-contact-follow-up-funnel-tile-label,
+          .gd-dashlet-contact-follow-up-funnel-tile-value {
+            color: var(--gd-funnel-cases);
+          }
+        }
+      }
+    }
+
+    /* Section title */
+    .gd-dashlet-contact-follow-up-funnel-section {
+      color: var(--gd-text);
+      font-size: 1.4rem;
+      font-weight: 500;
+      margin: 2rem 0 0.8rem;
+    }
+
+    /* Cascade (horizontal scroll on small screens) */
+    .gd-dashlet-contact-follow-up-funnel-cascade-scroll {
+      overflow-x: auto;
+
+      .gd-dashlet-contact-follow-up-funnel-cascade,
+      .gd-dashlet-contact-follow-up-funnel-transitions {
+        min-width: 90rem;
+      }
+    }
+
+    /* Stages */
+    .gd-dashlet-contact-follow-up-funnel-cascade {
+      display: flex;
+
+      .gd-dashlet-contact-follow-up-funnel-stage {
+        --gd-funnel-stage-bg: rgba(var(--gd-primary-rgb), 1);
+        --gd-funnel-stage-fg: #FFFFFF;
+        --gd-funnel-stage-accent: var(--gd-primary);
+
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        margin-left: -0.8rem;
+        min-width: 0;
+
+        &:first-child {
+          margin-left: 0;
+
+          .gd-dashlet-contact-follow-up-funnel-stage-arrow {
+            clip-path: polygon(0 0, calc(100% - 1.8rem) 0, 100% 50%, calc(100% - 1.8rem) 100%, 0 100%);
+            padding-left: 1rem;
+            @include border-radius(0.4rem 0 0 0.4rem);
+          }
+        }
+
+        /* Area where the arrow is vertically centered */
+        .gd-dashlet-contact-follow-up-funnel-stage-area {
+          align-items: center;
+          display: flex;
+          height: 17rem;
+        }
+
+        /* Arrow */
+        .gd-dashlet-contact-follow-up-funnel-stage-arrow {
+          align-items: center;
+          background-color: var(--gd-funnel-stage-bg);
+          box-sizing: border-box;
+          clip-path: polygon(0 0, calc(100% - 1.8rem) 0, 100% 50%, calc(100% - 1.8rem) 100%, 0 100%, 1.8rem 50%);
+          color: var(--gd-funnel-stage-fg);
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          line-height: 1.2;
+          padding: 0 1.8rem 0 2.4rem;
+          text-align: center;
+          width: 100%;
+
+          .gd-dashlet-contact-follow-up-funnel-stage-percentage {
+            font-size: 1.8rem;
+            font-weight: 700;
+          }
+
+          .gd-dashlet-contact-follow-up-funnel-stage-fraction {
+            font-size: 1.2rem;
+          }
+        }
+
+        /* Name below the arrow */
+        .gd-dashlet-contact-follow-up-funnel-stage-name {
+          overflow-wrap: anywhere;
+          color: var(--gd-funnel-stage-accent);
+          font-size: 1.2rem;
+          font-weight: 500;
+          line-height: 1.25;
+          padding: 0.8rem 0.4rem 0 1rem;
+          text-align: center;
+
+          .gd-dashlet-contact-follow-up-funnel-stage-name-icons {
+            margin-bottom: 0.2rem;
+          }
+
+          .gd-dashlet-contact-follow-up-funnel-stage-number {
+            align-items: center;
+            border: 0.15rem solid currentColor;
+            @include border-radius(50%);
+            display: inline-flex;
+            flex: none;
+            font-size: 1.1rem;
+            font-weight: 700;
+            height: 1.8rem;
+            justify-content: center;
+            width: 1.8rem;
+          }
+
+          .mat-icon {
+            flex: none;
+            font-size: 1.8rem;
+            height: 1.8rem;
+            width: 1.8rem;
+          }
+        }
+
+        &.gd-dashlet-contact-follow-up-funnel-stage-2 {
+          --gd-funnel-stage-bg: rgba(var(--gd-primary-rgb), 0.8);
+        }
+
+        &.gd-dashlet-contact-follow-up-funnel-stage-3 {
+          --gd-funnel-stage-bg: rgba(var(--gd-primary-rgb), 0.6);
+          --gd-funnel-stage-fg: var(--gd-text);
+        }
+
+        &.gd-dashlet-contact-follow-up-funnel-stage-4 {
+          --gd-funnel-stage-bg: rgba(var(--gd-primary-rgb), 0.4);
+          --gd-funnel-stage-fg: var(--gd-text);
+        }
+
+        &.gd-dashlet-contact-follow-up-funnel-stage-5 {
+          --gd-funnel-stage-bg: var(--gd-funnel-lost);
+          --gd-funnel-stage-accent: var(--gd-funnel-lost-text);
+        }
+
+        &.gd-dashlet-contact-follow-up-funnel-stage-6 {
+          --gd-funnel-stage-bg: var(--gd-funnel-cases);
+          --gd-funnel-stage-accent: var(--gd-funnel-cases);
+        }
+      }
+    }
+
+    /* Variation in relation to the previous stage
+       - 12 half-stage columns, so each variation is centered between two arrows */
+    .gd-dashlet-contact-follow-up-funnel-transitions {
+      display: grid;
+      font-size: 1.2rem;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      margin-top: 0.8rem;
+
+      .gd-dashlet-contact-follow-up-funnel-transitions-label {
+        overflow-wrap: anywhere;
+        color: var(--gd-secondary);
+        font-size: 1.1rem;
+        grid-column: 1 / span 1;
+        grid-row: 1;
+        line-height: 1.3;
+      }
+
+      .gd-dashlet-contact-follow-up-funnel-transition {
+        --gd-funnel-transition-color: var(--gd-primary);
+
+        color: var(--gd-funnel-transition-color);
+        grid-row: 1;
+        line-height: 1.3;
+        text-align: center;
+
+        .gd-dashlet-contact-follow-up-funnel-transition-bracket {
+          border: 0.1rem dashed var(--gd-secondary);
+          border-bottom: 0;
+          height: 0.6rem;
+          margin: 0 1.2rem 0.4rem;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-transition-value {
+          font-weight: 700;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-transition-badge {
+          align-items: center;
+          background-color: rgba(215, 38, 49, 0.1);
+          @include border-radius(1rem);
+          color: var(--gd-funnel-cases);
+          display: inline-flex;
+          font-size: 1.1rem;
+          font-weight: 500;
+          gap: 0.2rem;
+          margin-top: 0.2rem;
+          padding: 0 0.8rem;
+
+          .mat-icon {
+            font-size: 1.4rem;
+            height: 1.4rem;
+            width: 1.4rem;
+          }
+        }
+
+        &.gd-dashlet-contact-follow-up-funnel-transition-5 {
+          --gd-funnel-transition-color: var(--gd-funnel-lost-text);
+        }
+
+        &.gd-dashlet-contact-follow-up-funnel-transition-6 {
+          --gd-funnel-transition-color: var(--gd-funnel-cases);
+        }
+
+        &.gd-dashlet-contact-follow-up-funnel-transition-largest {
+          .gd-dashlet-contact-follow-up-funnel-transition-bracket {
+            border-color: var(--gd-funnel-cases);
+          }
+        }
+      }
+    }
+
+    /* Follow-up indicators + distribution panels */
+    .gd-dashlet-contact-follow-up-funnel-panels {
+      margin-top: 1.6rem;
+
+      .gd-dashlet-contact-follow-up-funnel-panel {
+        border: 0.1rem solid rgba(var(--gd-secondary-rgb), 0.35);
+        @include border-radius(0.4rem);
+        box-sizing: border-box;
+        min-width: 0;
+        padding: 0.8rem 1.2rem 1.2rem;
+
+        .gd-dashlet-contact-follow-up-funnel-panel-title {
+          color: var(--gd-primary);
+          font-size: 1.4rem;
+          font-weight: 700;
+          margin-bottom: 0.4rem;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-panel-footer {
+          background-color: rgba(var(--gd-secondary-rgb), 0.1);
+          @include border-radius(0.4rem);
+          color: var(--gd-secondary);
+          font-size: 1.2rem;
+          margin-top: 1.2rem;
+          padding: 0.6rem 1rem;
+
+          .mat-icon {
+            font-size: 1.6rem;
+            height: 1.6rem;
+            width: 1.6rem;
+          }
+        }
+      }
+
+      /* Indicator rows */
+      .gd-dashlet-contact-follow-up-funnel-rate {
+        border-bottom: 0.1rem solid rgba(var(--gd-secondary-rgb), 0.25);
+        padding: 0.8rem 0;
+
+        .mat-icon {
+          color: var(--gd-primary);
+          flex: none;
+          font-size: 2rem;
+          height: 2rem;
+          width: 2rem;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-rate-label {
+          line-height: 1.3;
+          min-width: 0;
+          overflow-wrap: anywhere;
+
+          span {
+            color: var(--gd-secondary);
+            display: block;
+            font-size: 1.2rem;
+          }
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-rate-value {
+          flex: none;
+          font-size: 1.6rem;
+          font-weight: 700;
+          text-align: right;
+          width: 6.4rem;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-rate-fraction {
+          color: var(--gd-secondary);
+          flex: none;
+          font-size: 1.2rem;
+          text-align: right;
+          width: 9rem;
+        }
+      }
+
+      /* Distribution */
+      .gd-dashlet-contact-follow-up-funnel-no-data {
+        color: var(--gd-secondary);
+        padding: 1.6rem 0;
+        text-align: center;
+      }
+
+      .gd-dashlet-contact-follow-up-funnel-distribution-chart {
+        min-width: 0;
+      }
+
+      .gd-dashlet-contact-follow-up-funnel-table {
+        border-collapse: collapse;
+        font-size: 1.3rem;
+        width: 100%;
+
+        th,
+        td {
+          border-bottom: 0.1rem solid rgba(var(--gd-secondary-rgb), 0.2);
+          padding: 0.6rem 0.8rem;
+          text-align: left;
+        }
+
+        th {
+          color: var(--gd-secondary);
+          font-weight: 700;
+        }
+
+        tfoot td {
+          border-bottom: none;
+          font-weight: 700;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-table-number {
+          text-align: right;
+          white-space: nowrap;
+        }
+
+        .gd-dashlet-contact-follow-up-funnel-table-color {
+          @include border-radius(50%);
+          display: inline-block;
+          height: 1rem;
+          margin-right: 0.6rem;
+          width: 1rem;
+        }
+      }
+    }
+
+    /* Denominator note */
+    .gd-dashlet-contact-follow-up-funnel-note {
+      background-color: rgba(var(--gd-primary-rgb), 0.08);
+      @include border-radius(0.4rem);
+      font-size: 1.2rem;
+      margin-top: 1.2rem;
+      padding: 0.6rem 1rem;
+
+      .mat-icon {
+        color: var(--gd-primary);
+        flex: none;
+        font-size: 1.6rem;
+        height: 1.6rem;
+        width: 1.6rem;
+      }
+    }
+  }
+
+  /* Expanded */
+  &.gd-dashlet-contact-follow-up-funnel-expanded {
+    .gd-dashlet-contact-follow-up-funnel-top {
+      .gd-dashlet-contact-follow-up-funnel-top-actions {
+        .mat-icon-button {
+          .mat-icon {
+            @include rotate(180deg);
+          }
+        }
+      }
+    }
+  }
+}
