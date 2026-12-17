@@ -22,7 +22,7 @@ import { IResolverV2ResponseModel } from '../../../../core/services/resolvers/da
 import { IV2BottomDialogConfigButtonType } from '../../../../shared/components-v2/app-bottom-dialog-v2/models/bottom-dialog-config.model';
 import { V2ActionType } from '../../../../shared/components-v2/app-list-table-v2/models/action.model';
 import { IV2ColumnPinned, IV2ColumnStatusFormType, V2ColumnFormat, V2ColumnStatusForm } from '../../../../shared/components-v2/app-list-table-v2/models/column.model';
-import { IV2FilterDate, V2FilterTextType, V2FilterType } from '../../../../shared/components-v2/app-list-table-v2/models/filter.model';
+import { IV2FilterBoolean, IV2FilterDate, V2FilterTextType, V2FilterType } from '../../../../shared/components-v2/app-list-table-v2/models/filter.model';
 import { IV2GroupedData } from '../../../../shared/components-v2/app-list-table-v2/models/grouped-data.model';
 import {
   IV2SideDialogConfigButtonType,
@@ -65,6 +65,9 @@ export class ContactDailyFollowUpsListComponent extends ListComponent<FollowUpMo
   entityData: CaseModel | ContactOfContactModel;
 
   pageSettingsKey: UserSettings = UserSettings.CONTACT_DAILY_FOLLOW_UP_FIELDS;
+
+  // follow-ups of discarded cases (Yes / No / All)
+  private _discardedCaseFilter: boolean | '' = false;
 
   // follow-up fields
   private followUpFields: ILabelValuePairModel[] = [
@@ -165,6 +168,9 @@ export class ContactDailyFollowUpsListComponent extends ListComponent<FollowUpMo
 
     // disable outbreak change ?
     if (this.entityData) {
+      // the follow-ups of a single case or contact of contact are always shown
+      this._discardedCaseFilter = '';
+
       TopnavComponent.SELECTED_OUTBREAK_DROPDOWN_DISABLED = true;
 
       // determine page settings key
@@ -767,6 +773,24 @@ export class ContactDailyFollowUpsListComponent extends ListComponent<FollowUpMo
           type: V2FilterType.MULTIPLE_SELECT,
           childQueryBuilderKey: 'contact',
           options: this._personTypeOptions
+        }
+      },
+      {
+        field: 'discardedCase',
+        label: 'LNG_FOLLOW_UP_FIELD_LABEL_DISCARDED_CASE',
+        visibleMandatoryIf: () => true,
+        format: {
+          type: V2ColumnFormat.BOOLEAN,
+          value: (data: FollowUpModel) => data.discardedCase
+        },
+        filter: {
+          type: V2FilterType.BOOLEAN,
+          value: this._discardedCaseFilter,
+          defaultValue: this._discardedCaseFilter,
+          search: (column) => {
+            this._discardedCaseFilter = (column.filter as IV2FilterBoolean).value;
+            this.needsRefreshList();
+          }
         }
       },
       {
@@ -1616,7 +1640,11 @@ export class ContactDailyFollowUpsListComponent extends ListComponent<FollowUpMo
   /**
    * Initialize table infos
    */
-  protected initializeTableInfos(): void {}
+  protected initializeTableInfos(): void {
+    this.infos = [
+      'LNG_PAGE_LIST_FOLLOW_UPS_DISCARDED_CASE_INFO_LABEL'
+    ];
+  }
 
   /**
    * Initialize Table Advanced Filters
@@ -2436,6 +2464,12 @@ export class ContactDailyFollowUpsListComponent extends ListComponent<FollowUpMo
     // retrieve responsible user information
     this.queryBuilder.include('responsibleUser', true);
 
+    // follow-ups of discarded cases, also used by count and exports
+    this.queryBuilder.flag(
+      'discardedCaseFollowUps',
+      FollowUpModel.discardedCaseFollowUpsFlag(this._discardedCaseFilter)
+    );
+
     // retrieve the list of Follow Ups
     this.records$ = this.personAndRelatedHelperService.followUp.followUpsDataService
       .getFollowUpsList(this.selectedOutbreak.id, this.queryBuilder)
@@ -2479,6 +2513,10 @@ export class ContactDailyFollowUpsListComponent extends ListComponent<FollowUpMo
     countQueryBuilder.paginator.clear();
     countQueryBuilder.sort.clear();
     countQueryBuilder.clearFields();
+    countQueryBuilder.flag(
+      'discardedCaseFollowUps',
+      FollowUpModel.discardedCaseFollowUpsFlag(this._discardedCaseFilter)
+    );
 
     // apply has more limit
     if (this.applyHasMoreLimit) {
