@@ -213,7 +213,7 @@ export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate 
         type: ImportTreatmentRuleType.CONCAT,
         name: 'Unificar endereço',
         field: 'endereco',
-        source: 'NM_BAIRRO, ID_LOGRADO, NU_NUMERO, NM_COMPLEM',
+        source: 'NM_BAIRRO, NM_LOGRADO, NU_NUMERO, NM_COMPLEM',
         value: ', '
       }),
       rule({

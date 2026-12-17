@@ -200,6 +200,30 @@ const SINAN_ADDRESS_TYPES: {
   endereconoti: 'LNG_REFERENCE_DATA_CATEGORY_ADDRESS_TYPE_NOTIFICATION'
 };
 
+/**
+ * SINAN codes => GoData options ( by file column )
+ * - CS_GESTANT: 1/2/3 - trimester, 4 - unknown trimester, 5 - not pregnant, 6 - not applicable & 9 - unknown => none ( unmapped values block the import )
+ */
+const SINAN_OPTION_VALUES: {
+  [column: string]: {
+    [code: string]: string
+  }
+} = {
+  CS_SEXO: {
+    M: 'LNG_REFERENCE_DATA_CATEGORY_GENDER_MALE',
+    F: 'LNG_REFERENCE_DATA_CATEGORY_GENDER_FEMALE'
+  },
+  CS_GESTANT: {
+    1: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_YES_FIRST_TRIMESTER',
+    2: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_YES_SECOND_TRIMESTER',
+    3: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_YES_THIRD_TRIMESTER',
+    4: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_YES_TRIMESTER_UNKNOWN',
+    5: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_NOT_PREGNANT',
+    6: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_NONE',
+    9: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_NONE'
+  }
+};
+
 @Component({
   selector: 'app-import-data',
   encapsulation: ViewEncapsulation.None,
@@ -1726,8 +1750,7 @@ export class ImportDataComponent
       CS_GESTANT: 'pregnancyStatus',
       CLASSI_FIN: 'classification',
       CLASSIFICACAO: 'classification',
-      EVOLUCAO: 'outcomeId',
-      ID_OCUPA_N: 'occupation'
+      EVOLUCAO: 'outcomeId'
     };
 
     // used columns & properties
@@ -1987,6 +2010,14 @@ export class ImportDataComponent
               destinationOpt = sourceOption;
             }
           }
+        } else if (
+          SINAN_OPTION_VALUES[(importableItem.sourceFieldWithoutIndexes || '').toUpperCase()] &&
+          SINAN_OPTION_VALUES[(importableItem.sourceFieldWithoutIndexes || '').toUpperCase()][sourceOption] &&
+          this.importableObject.modelPropertyValuesMapChildMap[importableItem.destinationField] &&
+          this.importableObject.modelPropertyValuesMapChildMap[importableItem.destinationField][SINAN_OPTION_VALUES[(importableItem.sourceFieldWithoutIndexes || '').toUpperCase()][sourceOption]] !== undefined
+        ) {
+          // SINAN codes ( e.g. CS_SEXO = M )
+          destinationOpt = SINAN_OPTION_VALUES[(importableItem.sourceFieldWithoutIndexes || '').toUpperCase()][sourceOption];
         } else if (
           importableItem.destinationField === 'addresses[].typeId' &&
           SINAN_ADDRESS_TYPES[normalizeMappingName(sourceOption)]
