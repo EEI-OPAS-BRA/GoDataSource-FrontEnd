@@ -1801,6 +1801,12 @@ export class ContactDailyFollowUpsListComponent extends ListComponent<FollowUpMo
                       append: {
                         date: this.printFollowUpsDialogExtraAPIData
                       }
+                    },
+                    formDataPrefilter: (_formData, exportQb) => {
+                      exportQb.flag(
+                        'discardedCaseFollowUps',
+                        FollowUpModel.discardedCaseFollowUpsFlag(this._discardedCaseFilter)
+                      );
                     }
                   }
                 });
@@ -1818,7 +1824,10 @@ export class ContactDailyFollowUpsListComponent extends ListComponent<FollowUpMo
           },
           action: {
             click: () => {
-              this.exportFollowUps(this.queryBuilder);
+              this.exportFollowUps(
+                this.queryBuilder,
+                FollowUpModel.discardedCaseFollowUpsFlag(this._discardedCaseFilter)
+              );
             }
           },
           visible: (): boolean => {
@@ -2698,7 +2707,10 @@ export class ContactDailyFollowUpsListComponent extends ListComponent<FollowUpMo
   /**
   * Export follow-ups
   */
-  private exportFollowUps(qb: RequestQueryBuilder) {
+  private exportFollowUps(
+    qb: RequestQueryBuilder,
+    discardedCaseFollowUps?: string
+  ) {
     this.personAndRelatedHelperService.dialogV2Service
       .showExportDataAfterLoadingData({
         title: {
@@ -2740,6 +2752,11 @@ export class ContactDailyFollowUpsListComponent extends ListComponent<FollowUpMo
                   url: `outbreaks/${ this.selectedOutbreak.id }/follow-ups/export`,
                   async: true,
                   method: ExportDataMethod.POST,
+                  formDataPrefilter: (_formData, exportQb) => {
+                    if (discardedCaseFollowUps) {
+                      exportQb.flag('discardedCaseFollowUps', discardedCaseFollowUps);
+                    }
+                  },
                   fileName: `${ this.personAndRelatedHelperService.i18nService.instant('LNG_PAGE_LIST_FOLLOW_UPS_TITLE') } - ${ LocalizationHelper.displayDate(LocalizationHelper.now()) }`,
                   queryBuilder: qb,
                   allow: {
