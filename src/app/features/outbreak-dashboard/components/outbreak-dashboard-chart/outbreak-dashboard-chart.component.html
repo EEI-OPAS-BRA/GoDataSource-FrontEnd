@@ -1,21 +1,22 @@
 <article
   class="gd-od-card"
-  [class.gd-od-card-full]="chart.size === 'full'"
-  [class.gd-od-card-small]="chart.size === 'small'"
-  [class.gd-od-card-third]="chart.size === 'third'"
+  [class.gd-od-card-full]="currentSize === 'full'"
+  [class.gd-od-card-small]="currentSize === 'small'"
+  [class.gd-od-card-third]="currentSize === 'third'"
+  [class.gd-od-card-two-thirds]="currentSize === 'twoThirds'"
+  [class.gd-od-card-half]="currentSize === 'half'"
   [class.gd-od-card-kind-card]="isCard"
   [style.animation-delay.ms]="index * 70">
 
   <!-- Header -->
   <header class="gd-od-card-header">
-    <span *ngIf="!isCard" class="gd-od-card-icon gd-od-card-icon-{{chart.scale}}">
-      <mat-icon>{{scaleIcons[chart.scale]}}</mat-icon>
-    </span>
     <div class="gd-od-card-titles">
       <h3 [title]="title">{{title}}</h3>
       <small>
-        {{sourceLabel | translate}}
-        <span class="gd-od-card-dot">•</span>
+        <ng-container *ngIf="isCard">
+          {{sourceLabel | translate}}
+          <span class="gd-od-card-dot">•</span>
+        </ng-container>
         {{(isCard ? 'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_' + (chart.card?.preset | uppercase) : 'LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (chart.scale | uppercase)) | translate}}
       </small>
     </div>
@@ -27,7 +28,7 @@
       class="gd-od-card-menu"
       [matMenuTriggerFor]="chartMenu"
       [matTooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_CHART_ACTIONS' | translate">
-      <mat-icon>more_vert</mat-icon>
+      <mat-icon>more_horiz</mat-icon>
     </button>
     <mat-menu #chartMenu="matMenu" xPosition="before">
       <button mat-menu-item type="button" [disabled]="!series" (click)="toggleTable()">
@@ -48,9 +49,9 @@
           <mat-icon>tune</mat-icon>
           <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_EDIT_CHART' | translate}}</span>
         </button>
-        <button mat-menu-item type="button" (click)="toggleSize.emit()">
-          <mat-icon>{{chart.size === 'full' ? 'close_fullscreen' : 'open_in_full'}}</mat-icon>
-          <span>{{nextSizeToken | translate}}</span>
+        <button mat-menu-item type="button" [matMenuTriggerFor]="sizeMenu">
+          <mat-icon>open_in_full</mat-icon>
+          <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_WIDTHS' | translate}}</span>
         </button>
         <button mat-menu-item type="button" [disabled]="isFirst" (click)="move.emit(-1)">
           <mat-icon>arrow_back</mat-icon>
@@ -65,6 +66,19 @@
           <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_REMOVE_CHART' | translate}}</span>
         </button>
       </ng-container>
+    </mat-menu>
+
+    <!-- Widths -->
+    <mat-menu #sizeMenu="matMenu">
+      <button
+        *ngFor="let size of sizeOptions"
+        mat-menu-item
+        type="button"
+        [class.gd-od-card-size-active]="size === currentSize"
+        (click)="size !== currentSize && changeSize.emit(size)">
+        <mat-icon>{{size === currentSize ? 'radio_button_checked' : 'radio_button_unchecked'}}</mat-icon>
+        <span>{{('LNG_PAGE_OUTBREAK_DASHBOARD_WIDTH_' + (size | uppercase)) | translate}}</span>
+      </button>
     </mat-menu>
   </header>
 
@@ -142,6 +156,22 @@
       class="gd-od-card-chart"
       [style.min-height.px]="hasData ? chartHeight : 0">
       <div [id]="chartId"></div>
+
+      <!-- Answers of the donut -->
+      <ul *ngIf="chart.chart === 'pie'" class="gd-od-card-donut-list">
+        <li
+          *ngFor="let item of pieItems"
+          [class.gd-od-card-donut-hidden]="item.hidden"
+          (mouseenter)="focusSlice(item.label)"
+          (mouseleave)="focusSlice()"
+          (click)="toggleSlice(item.label)">
+          <span class="gd-od-card-donut-label" [title]="item.label">
+            <span class="gd-od-card-swatch" [style.background]="item.color"></span>{{item.label}}
+          </span>
+          <strong>{{item.count}}</strong>
+          <span class="gd-od-card-donut-percent">{{item.percent}}</span>
+        </li>
+      </ul>
     </div>
 
     <!-- Table -->
@@ -174,12 +204,28 @@
   </div>
 
   <!-- Notes -->
-  <footer *ngIf="statistics && !variableMissing && !isCard && (statistics.multiple || chart.scale === 'text' || variable?.parent)" class="gd-od-card-note">
+  <div *ngIf="statistics && !variableMissing && !isCard && (statistics.multiple || chart.scale === 'text' || variable?.parent || (isBoxplot && hasData))" class="gd-od-card-note">
     <mat-icon>info</mat-icon>
     <div>
+      <span *ngIf="isBoxplot && hasData">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_BOXPLOT' | translate}} </span>
       <span *ngIf="variable?.parent">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_CONDITIONAL' | translate}} </span>
       <span *ngIf="statistics.multiple">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_MULTIPLE' | translate}}</span>
       <span *ngIf="chart.scale === 'text'">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_TEXT' | translate}}</span>
     </div>
+  </div>
+
+  <!-- Footer: shortcut to the editing & where the data comes from -->
+  <footer *ngIf="!isCard" class="gd-od-card-foot">
+    <button *ngIf="canModify; else viewTable" type="button" class="gd-od-card-link" (click)="edit.emit()">
+      <mat-icon>tune</mat-icon>
+      {{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_EDIT_CHART' | translate}}
+    </button>
+    <ng-template #viewTable>
+      <button type="button" class="gd-od-card-link" [disabled]="!series" (click)="toggleTable()">
+        <mat-icon>{{showTable ? 'bar_chart' : 'table_chart'}}</mat-icon>
+        {{(showTable ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_SHOW_CHART' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_SHOW_TABLE') | translate}}
+      </button>
+    </ng-template>
+    <span class="gd-od-card-source">{{sourceLabel | translate}}</span>
   </footer>
 </article>

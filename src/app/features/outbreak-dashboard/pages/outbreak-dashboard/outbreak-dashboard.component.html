@@ -28,54 +28,68 @@
 
       <!-- Header -->
       <section class="gd-od-hero" [class.gd-od-hero-compact]="charts.length || builderMode">
+        <div class="gd-od-hero-pattern" aria-hidden="true"></div>
         <div class="gd-od-hero-text">
           <small>{{'LNG_PAGE_OUTBREAK_DASHBOARD_OF_OUTBREAK' | translate}}</small>
           <h1>{{outbreak.name}}</h1>
           <div *ngIf="charts.length" class="gd-od-hero-facts">
-            <span><mat-icon>insights</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_CHARTS_COUNT' | translate: {count: charts.length} }}</span>
-            <span *ngFor="let source of headerSources">
-              <mat-icon>{{sourceIcons[source.key] || 'assignment'}}</mat-icon>
-              {{source.label | translate}}: <strong>{{source.total}}</strong>
-            </span>
-            <span *ngIf="updatedAtLabel"><mat-icon>schedule</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_UPDATED_AT' | translate: {date: updatedAtLabel} }}</span>
+            <ng-container *ngFor="let source of headerSources; let first = first">
+              <span *ngIf="!first" class="gd-od-hero-sep"></span>
+              <span>
+                <mat-icon>{{sourceIcons[source.key] || 'assignment'}}</mat-icon>
+                {{source.label | translate}}: <strong>{{source.total}}</strong>
+              </span>
+            </ng-container>
+            <ng-container *ngIf="updatedAtLabel">
+              <span *ngIf="headerSources?.length" class="gd-od-hero-sep"></span>
+              <span><mat-icon>schedule</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_UPDATED_AT' | translate: {date: updatedAtLabel} }}</span>
+            </ng-container>
           </div>
         </div>
 
         <!-- Actions -->
-        <div *ngIf="charts.length && !builderMode" class="gd-od-hero-actions">
-          <button type="button" mat-flat-button color="text" class="gd-od-filter-button" (click)="showFilters = !showFilters">
-            <mat-icon>filter_alt</mat-icon>
+        <div *ngIf="charts.length && !builderMode && canModify" class="gd-od-hero-actions">
+          <button type="button" class="gd-od-btn gd-od-btn-hero" (click)="openBuilder()">
+            <mat-icon>tune</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_EDIT' | translate}}
+          </button>
+          <button type="button" class="gd-od-btn gd-od-btn-hero" (click)="addCard()">
+            <mat-icon>dashboard_customize</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CARD' | translate}}
+          </button>
+          <button type="button" class="gd-od-btn gd-od-btn-amber" (click)="addChart()">
+            <mat-icon>add</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART' | translate}}
+          </button>
+          <button type="button" mat-icon-button class="gd-od-hero-more" [matMenuTriggerFor]="moreMenu">
+            <mat-icon>more_horiz</mat-icon>
+          </button>
+          <mat-menu #moreMenu="matMenu" xPosition="before">
+            <button mat-menu-item type="button" class="gd-od-danger" (click)="clearDashboard()">
+              <mat-icon>delete_sweep</mat-icon>
+              <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CLEAR' | translate}}</span>
+            </button>
+          </mat-menu>
+        </div>
+      </section>
+
+      <!-- Line under the header: charts & the tools of the data -->
+      <div *ngIf="charts.length && !builderMode" class="gd-od-navline">
+        <div class="gd-od-navline-title">
+          <h2>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CHARTS_TITLE' | translate}}</h2>
+          <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CHARTS_COUNT' | translate: {count: charts.length} }}</span>
+        </div>
+        <div class="gd-od-navline-tools">
+          <button type="button" class="gd-od-btn gd-od-btn-icon" [matTooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_REFRESH' | translate" (click)="loadStatistics()">
+            <mat-icon>refresh</mat-icon>
+          </button>
+          <button type="button" class="gd-od-btn gd-od-btn-icon" [matTooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_EXPORT_ALL' | translate" (click)="exportAll()">
+            <mat-icon>file_download</mat-icon>
+          </button>
+          <button type="button" class="gd-od-btn" [class.gd-od-btn-active]="showFilters" (click)="showFilters = !showFilters">
+            <mat-icon>filter_list</mat-icon>
             {{'LNG_PAGE_OUTBREAK_DASHBOARD_FILTERS' | translate}}
             <span *ngIf="activeFiltersCount" class="gd-od-badge">{{activeFiltersCount}}</span>
           </button>
-          <button type="button" mat-flat-button color="text" [matTooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_REFRESH' | translate" (click)="loadStatistics()">
-            <mat-icon>refresh</mat-icon>
-          </button>
-          <button type="button" mat-flat-button color="text" [matTooltip]="'LNG_PAGE_OUTBREAK_DASHBOARD_EXPORT_ALL' | translate" (click)="exportAll()">
-            <mat-icon>file_download</mat-icon>
-          </button>
-          <ng-container *ngIf="canModify">
-            <button type="button" mat-flat-button color="secondary" (click)="openBuilder()">
-              <mat-icon>tune</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_EDIT' | translate}}
-            </button>
-            <button type="button" mat-flat-button color="primary" (click)="addChart()">
-              <mat-icon>add_chart</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART' | translate}}
-            </button>
-            <button type="button" mat-flat-button color="primary" (click)="addCard()">
-              <mat-icon>dashboard_customize</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CARD' | translate}}
-            </button>
-            <button type="button" mat-icon-button [matMenuTriggerFor]="moreMenu">
-              <mat-icon>more_vert</mat-icon>
-            </button>
-            <mat-menu #moreMenu="matMenu" xPosition="before">
-              <button mat-menu-item type="button" class="gd-od-danger" (click)="clearDashboard()">
-                <mat-icon>delete_sweep</mat-icon>
-                <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CLEAR' | translate}}</span>
-              </button>
-            </mat-menu>
-          </ng-container>
         </div>
-      </section>
+      </div>
 
       <!-- Reading the answers before the builder opens -->
       <section *ngIf="preparingBuilder" class="gd-od-preparing">
@@ -210,7 +224,7 @@
           (edit)="changeChart(chart)"
           (remove)="removeChart(chart)"
           (move)="moveChart(index, $event)"
-          (toggleSize)="toggleChartSize(chart)">
+          (changeSize)="setChartSize(chart, $event)">
         </app-outbreak-dashboard-chart>
       </section>
     </ng-container>

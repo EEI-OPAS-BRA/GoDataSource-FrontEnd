@@ -13,6 +13,7 @@ import {
   IOutbreakDashboardStatistics,
   IOutbreakDashboardVariable,
   IOutbreakDashboardVariables,
+  OutbreakDashboardChartSize,
   OutbreakDashboardModel
 } from '../../../../core/models/outbreak-dashboard.model';
 import { AuthDataService } from '../../../../core/services/data/auth.data.service';
@@ -490,12 +491,12 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Next size (charts: half => full => third => half; cards: small => half => full => small)
+   * Change the width of a chart
    */
-  toggleChartSize(chart: IOutbreakDashboardChart): void {
+  setChartSize(chart: IOutbreakDashboardChart, size: OutbreakDashboardChartSize): void {
     const charts = this.charts.map((entry) => entry.id === chart.id ?
       Object.assign({}, entry, {
-        size: OutbreakDashboardModel.nextSize(entry)
+        size
       }) :
       entry
     );

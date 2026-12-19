@@ -3,6 +3,7 @@
   class="gd-odc"
   [class.gd-odc-compact]="compact"
   [class.gd-odc-empty]="view.empty"
+  [class.gd-odc-alert]="!!view.level"
   [style.--gd-odc-color]="color">
 
   <ng-container [ngSwitch]="view.layout">

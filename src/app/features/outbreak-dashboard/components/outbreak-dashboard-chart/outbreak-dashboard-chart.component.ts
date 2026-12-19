@@ -12,6 +12,7 @@ import {
 import { v4 as uuid } from 'uuid';
 import { areaSpline, bar, bb, donut } from 'billboard.js';
 import { Chart } from 'billboard.js/types/chart';
+import * as d3 from 'd3';
 import {
   IOutbreakDashboardCategory,
   IOutbreakDashboardChart,
@@ -55,7 +56,7 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
   @Output() edit = new EventEmitter<void>();
   @Output() remove = new EventEmitter<void>();
   @Output() move = new EventEmitter<number>();
-  @Output() toggleSize = new EventEmitter<void>();
+  @Output() changeSize = new EventEmitter<OutbreakDashboardChartSize>();
 
   // used by the template
   readonly chartId: string = `odchart${uuid()}`;
@@ -73,6 +74,8 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
   private _renderTimer: ReturnType<typeof setTimeout>;
   private _loadTimer: ReturnType<typeof setTimeout>;
   private _countTimer: ReturnType<typeof setInterval>;
+  // slices of the donut hidden by the user (click in the list)
+  private _hiddenSlices: Set<string> = new Set<string>();
 
   /**
    * Constructor
@@ -127,15 +130,17 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
   }
 
   /**
-   * Text of the action that changes the size (charts: half => full => third => half; cards: small => half => full => small)
+   * Widths that can be chosen (cards: small / half / full; charts: third / half / full)
    */
-  get nextSizeToken(): string {
-    const next: OutbreakDashboardChartSize = OutbreakDashboardModel.nextSize(this.chart);
-    return next === 'small' ?
-      'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_SMALL_WIDTH' :
-      (next === 'third' ?
-        'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_THIRD_WIDTH' :
-        (next === 'half' ? 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_HALF_WIDTH' : 'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_FULL_WIDTH'));
+  get sizeOptions(): OutbreakDashboardChartSize[] {
+    return OutbreakDashboardModel.sizesOf(this.chart);
+  }
+
+  /**
+   * Current width (charts without one: half)
+   */
+  get currentSize(): OutbreakDashboardChartSize {
+    return OutbreakDashboardModel.sizeOf(this.chart);
   }
 
   /**
@@ -156,21 +161,93 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
    * Height of the chart
    */
   get chartHeight(): number {
+    if (this.isBoxplot) {
+      return 230;
+    }
     if (this.isHorizontal) {
       return Math.max(240, Math.min(720, (this.series?.categories?.length || 0) * 30 + 50));
     }
-    return this.chart?.chart === 'pie' ? 280 : 300;
+    return this.chart?.chart === 'pie' ? 190 : 300;
   }
 
   /**
-   * Categories with long labels / many categories are shown in horizontal bars
+   * Answers of the donut, listed under it (color, count & percent)
+   */
+  get pieItems(): {
+    label: string,
+    color: string,
+    count: number,
+    percent: string,
+    hidden: boolean
+  }[] {
+    if (this.chart?.chart !== 'pie' || !this.series) {
+      return [];
+    }
+    const categories = this.series.categories;
+    return categories
+      .map((category, index) => ({
+        label: category.label,
+        color: this.colorOf(index, categories.length),
+        count: category.count,
+        percent: this.formatPercent(category.percent),
+        hidden: this._hiddenSlices.has(category.label)
+      }))
+      .filter((item) => item.count > 0);
+  }
+
+  /**
+   * Highlight a slice of the donut (hover in the list) / show all of them again
+   */
+  focusSlice(label?: string): void {
+    if (!this._chart) {
+      return;
+    }
+    if (label) {
+      this._chart.focus(label);
+    } else {
+      this._chart.revert();
+    }
+  }
+
+  /**
+   * Hide / show a slice of the donut (click in the list)
+   */
+  toggleSlice(label: string): void {
+    if (!this._chart) {
+      return;
+    }
+    if (this._hiddenSlices.has(label)) {
+      this._hiddenSlices.delete(label);
+      this._chart.show(label);
+    } else {
+      this._hiddenSlices.add(label);
+      this._chart.hide(label);
+    }
+  }
+
+  /**
+   * Boxplot (numbers)
+   */
+  get isBoxplot(): boolean {
+    return this.chart?.chart === 'boxplot';
+  }
+
+  /**
+   * Horizontal bars
+   * - direction chosen by the user
+   * - automatic: categories with long labels / many categories
    */
   get isHorizontal(): boolean {
     if (
       !this.series ||
-      this.chart.chart !== 'bar' ||
-      ['nominal', 'ordinal', 'text'].indexOf(this.chart.scale) < 0
+      this.chart.chart !== 'bar'
     ) {
+      return false;
+    }
+    if (this.chart.orientation) {
+      return this.chart.orientation === 'horizontal';
+    }
+    if (['nominal', 'ordinal', 'text'].indexOf(this.chart.scale) < 0) {
       return false;
     }
     const categories: IOutbreakDashboardCategory[] = this.series.categories;
@@ -241,6 +318,12 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
    * Download the chart as an image
    */
   exportImage(): void {
+    // boxplot: drawn by hand (svg => png)
+    const svg: SVGSVGElement = this.isBoxplot && this._holder ? this._holder.querySelector('svg') : null;
+    if (svg) {
+      this.exportSvg(svg);
+      return;
+    }
     if (!this._chart) {
       return;
     }
@@ -250,6 +333,36 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
     } as any, (dataUrl: string) => {
       this.download(dataUrl, `${this.fileName()}.png`, false);
     });
+  }
+
+  /**
+   * Download a chart drawn as svg as an image (white background, the size it has on the page x2)
+   */
+  private exportSvg(svg: SVGSVGElement): void {
+    const width: number = svg.viewBox.baseVal.width || svg.clientWidth;
+    const height: number = svg.viewBox.baseVal.height || svg.clientHeight;
+    const copy: SVGSVGElement = svg.cloneNode(true) as SVGSVGElement;
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    copy.setAttribute('width', String(width));
+    copy.setAttribute('height', String(height));
+    copy.style.fontFamily = getComputedStyle(svg).fontFamily;
+    const url: string = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], {
+      type: 'image/svg+xml;charset=utf-8'
+    }));
+    const image = new Image();
+    image.onload = () => {
+      const canvas: HTMLCanvasElement = document.createElement('canvas');
+      canvas.width = width * 2;
+      canvas.height = height * 2;
+      const context: CanvasRenderingContext2D = canvas.getContext('2d');
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.scale(2, 2);
+      context.drawImage(image, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      this.download(canvas.toDataURL('image/png'), `${this.fileName()}.png`, false);
+    };
+    image.src = url;
   }
 
   /**
@@ -373,7 +486,10 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
    * Destroy the chart
    */
   private destroyChart(): void {
+    // boxplot: only its svg
     if (!this._chart) {
+      this._holder?.remove();
+      this._holder = null;
       return;
     }
 
@@ -404,6 +520,243 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
     document.getElementById(this.chartId).appendChild(holder);
     this._holder = holder;
     return holder;
+  }
+
+  /**
+   * Boxplot of the numbers (drawn with d3: the box goes from Q1 to Q3, the line inside is the median,
+   * the whiskers reach the farthest values up to 1.5 x IQR, the dots are the values beyond them, the diamond is the mean)
+   */
+  private renderBoxplot(): void {
+    const numbers = this.series.numbers;
+    if (!numbers) {
+      return;
+    }
+
+    // size
+    const holder: HTMLElement = this.newHolder();
+    const width: number = Math.max(document.getElementById(this.chartId).clientWidth || 600, 280);
+    const height: number = this.chartHeight;
+    const margin = {
+      top: 58,
+      right: 28,
+      bottom: 52,
+      left: 28
+    };
+    const center: number = margin.top + (height - margin.top - margin.bottom) / 2;
+    const boxHeight: number = Math.min(64, height - margin.top - margin.bottom);
+    const duration: number = OutbreakDashboardChartComponent.ANIMATION_DURATION;
+    const color: string = OutbreakDashboardModel.PALETTE[0];
+    const format = (value: number): string => OutbreakDashboardModel.formatNumber(value, 2);
+
+    // scale (a single value: room around it)
+    let low: number = numbers.min;
+    let high: number = numbers.max;
+    if (low === high) {
+      low -= 1;
+      high += 1;
+    }
+    const x = d3.scaleLinear()
+      .domain([low, high])
+      .nice()
+      .range([margin.left, width - margin.right]);
+
+    // drawing (scales with the card)
+    const svg = d3.select(holder)
+      .append('svg')
+      .attr('class', 'gd-od-boxplot')
+      .attr('viewBox', `0 0 ${width} ${height}`)
+      .attr('width', '100%')
+      .attr('height', height)
+      .attr('preserveAspectRatio', 'xMidYMid meet');
+
+    // axis & grid
+    const ticks: number = Math.max(2, Math.floor((width - margin.left - margin.right) / 90));
+    svg.append('g')
+      .attr('class', 'gd-od-boxplot-grid')
+      .attr('transform', `translate(0, ${height - margin.bottom})`)
+      .call(
+        d3.axisBottom(x)
+          .ticks(ticks)
+          .tickSize(-(height - margin.top - margin.bottom + 16))
+          .tickFormat((value) => format(Number(value)))
+      );
+    svg.select('.gd-od-boxplot-grid .domain').remove();
+    svg.selectAll('.gd-od-boxplot-grid line')
+      .attr('stroke', '#DCE5E6')
+      .attr('stroke-dasharray', '3 4');
+    svg.selectAll('.gd-od-boxplot-grid text')
+      .attr('fill', '#557079')
+      .attr('font-size', 11);
+
+    // everything grows from the median
+    const from = (): number => x(numbers.median);
+    const tooltip = (text: string) => (selection) => selection.append('title').text(text);
+
+    // whiskers
+    const whiskers = svg.append('g')
+      .attr('class', 'gd-od-boxplot-whiskers')
+      .attr('stroke', color)
+      .attr('stroke-width', 2);
+    [
+      [numbers.whiskerLow, numbers.q1],
+      [numbers.q3, numbers.whiskerHigh]
+    ].forEach(([start, end]) => {
+      whiskers.append('line')
+        .attr('x1', from())
+        .attr('x2', from())
+        .attr('y1', center)
+        .attr('y2', center)
+        .transition()
+        .duration(duration)
+        .attr('x1', x(start))
+        .attr('x2', x(end));
+    });
+    [numbers.whiskerLow, numbers.whiskerHigh].forEach((value) => {
+      whiskers.append('line')
+        .attr('x1', from())
+        .attr('x2', from())
+        .attr('y1', center - boxHeight / 4)
+        .attr('y2', center + boxHeight / 4)
+        .call(tooltip(format(value)))
+        .transition()
+        .duration(duration)
+        .attr('x1', x(value))
+        .attr('x2', x(value));
+    });
+
+    // box (Q1 => Q3)
+    svg.append('rect')
+      .attr('class', 'gd-od-boxplot-box')
+      .attr('x', from())
+      .attr('width', 0)
+      .attr('y', center - boxHeight / 2)
+      .attr('height', boxHeight)
+      .attr('rx', 6)
+      .attr('fill', this.withAlpha(color, 0.18))
+      .attr('stroke', color)
+      .attr('stroke-width', 2)
+      .call(tooltip(`Q1 ${format(numbers.q1)} · Q3 ${format(numbers.q3)}`))
+      .transition()
+      .duration(duration)
+      .attr('x', x(numbers.q1))
+      .attr('width', Math.max(x(numbers.q3) - x(numbers.q1), 1));
+
+    // median
+    svg.append('line')
+      .attr('class', 'gd-od-boxplot-median')
+      .attr('x1', x(numbers.median))
+      .attr('x2', x(numbers.median))
+      .attr('y1', center - boxHeight / 2)
+      .attr('y2', center + boxHeight / 2)
+      .attr('stroke', color)
+      .attr('stroke-width', 3.5)
+      .call(tooltip(`${this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BOXPLOT_MEDIAN')} ${format(numbers.median)}`));
+
+    // mean
+    const diamond: number = 7;
+    svg.append('path')
+      .attr('class', 'gd-od-boxplot-mean')
+      .attr('d', `M0,${-diamond} L${diamond},0 L0,${diamond} L${-diamond},0 Z`)
+      .attr('transform', `translate(${x(numbers.median)}, ${center})`)
+      .attr('fill', '#ffffff')
+      .attr('stroke', color)
+      .attr('stroke-width', 2)
+      .style('opacity', 0)
+      .call(tooltip(`${this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BOXPLOT_MEAN')} ${format(numbers.mean)}`))
+      .transition()
+      .duration(duration)
+      .attr('transform', `translate(${x(numbers.mean)}, ${center})`)
+      .style('opacity', 1);
+
+    // values beyond the whiskers (bigger when repeated)
+    svg.append('g')
+      .attr('class', 'gd-od-boxplot-outliers')
+      .selectAll('circle')
+      .data(numbers.outliers)
+      .enter()
+      .append('circle')
+      .attr('cx', (item) => x(item.value))
+      .attr('cy', center)
+      .attr('r', 0)
+      .attr('fill', this.withAlpha(color, 0.35))
+      .attr('stroke', color)
+      .attr('stroke-width', 1.5)
+      .call((selection) => selection.append('title').text((item) => `${format(item.value)} (${item.count})`))
+      .transition()
+      .delay(duration * 0.6)
+      .duration(duration * 0.5)
+      .attr('r', (item) => 3.5 + Math.min(4, Math.log2(item.count)));
+
+    // values above the box (a second row when they would overlap)
+    const labels: {
+      value: number,
+      text: string,
+      strong?: boolean
+    }[] = [{
+      value: numbers.whiskerLow,
+      text: format(numbers.whiskerLow)
+    }, {
+      value: numbers.q1,
+      text: `Q1 ${format(numbers.q1)}`
+    }, {
+      value: numbers.median,
+      text: `${this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BOXPLOT_MEDIAN')} ${format(numbers.median)}`,
+      strong: true
+    }, {
+      value: numbers.q3,
+      text: `Q3 ${format(numbers.q3)}`
+    }, {
+      value: numbers.whiskerHigh,
+      text: format(numbers.whiskerHigh)
+    }];
+    const rows: number[] = [];
+    const labelGroup = svg.append('g')
+      .attr('class', 'gd-od-boxplot-labels')
+      .attr('font-size', 11.5)
+      .attr('fill', '#354C55');
+    labels.forEach((label, index) => {
+      // the same value as the previous label: not repeated
+      if (index > 0 && label.value === labels[index - 1].value && !label.strong) {
+        return;
+      }
+      // first row where the label fits after the previous one (half width ~ 3.4px per letter)
+      const halfWidth: number = label.text.length * 3.4;
+      const position: number = Math.min(Math.max(x(label.value), margin.left + halfWidth), width - margin.right - halfWidth);
+      const free: number = rows.findIndex((end) => position - halfWidth - 8 > end);
+      const row: number = free > -1 ? free : rows.length;
+      rows[row] = position + halfWidth;
+      labelGroup.append('text')
+        .attr('x', position)
+        .attr('y', center - boxHeight / 2 - 10 - row * 16)
+        .attr('text-anchor', 'middle')
+        .attr('font-weight', label.strong ? 700 : null)
+        .attr('fill', label.strong ? color : null)
+        .style('opacity', 0)
+        .text(label.text)
+        .transition()
+        .delay(duration * 0.5)
+        .duration(duration * 0.5)
+        .style('opacity', 1);
+    });
+
+    // legend under the axis
+    const legend: string[] = [
+      `◆ ${this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BOXPLOT_MEAN')} ${format(numbers.mean)}`,
+      `n = ${numbers.n}`
+    ];
+    if (numbers.outliers.length) {
+      legend.push(`○ ${this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BOXPLOT_OUTLIERS', {
+        count: numbers.outliers.reduce((sum, item) => sum + item.count, 0)
+      })}`);
+    }
+    svg.append('text')
+      .attr('class', 'gd-od-boxplot-legend')
+      .attr('x', width / 2)
+      .attr('y', height - 10)
+      .attr('text-anchor', 'middle')
+      .attr('font-size', 11.5)
+      .attr('fill', '#506773')
+      .text(legend.join('   ·   '));
   }
 
   /**
@@ -448,8 +801,16 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
     const total: number = categories.length;
     const percentOf = (index: number): string => this.formatPercent(categories[index]?.percent || 0);
 
+    // boxplot
+    if (this.isBoxplot) {
+      this.renderBoxplot();
+      return;
+    }
+
     // pie
     if (this.chart.chart === 'pie') {
+      // a new donut: every slice shown
+      this._hiddenSlices.clear();
       const columns: any[] = categories
         .filter((category) => category.count > 0)
         .map((category) => [category.label, category.count]);
@@ -470,15 +831,16 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
           colors
         },
         donut: {
-          title: `${this.statistics.answered}`,
-          width: 46,
-          padAngle: 0.012,
+          // total in the middle, a thin ring (the answers are listed under it)
+          title: `${this.statistics.answered}\n${this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_KPI_ANSWERED')}`,
+          width: 22,
+          padAngle: 0.01,
           label: {
-            format: (_value: number, ratio: number) => ratio >= 0.05 ? `${OutbreakDashboardModel.formatNumber(ratio * 100, 0)}%` : ''
+            show: false
           }
         },
         legend: {
-          position: 'right'
+          show: false
         },
         tooltip: {
           format: {

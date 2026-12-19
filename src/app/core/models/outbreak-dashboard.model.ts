@@ -16,7 +16,7 @@ export type OutbreakDashboardScale = 'nominal' | 'ordinal' | 'discrete' | 'conti
 /**
  * Chart
  */
-export type OutbreakDashboardChartType = 'bar' | 'pie' | 'histogram' | 'line' | 'card';
+export type OutbreakDashboardChartType = 'bar' | 'pie' | 'histogram' | 'line' | 'boxplot' | 'card';
 
 /**
  * Model of card (numbers in evidence instead of a chart)
@@ -108,7 +108,15 @@ export type OutbreakDashboardDateGroup = 'day' | 'week' | 'month';
  * - charts: third, half or full width
  * - cards: small (a quarter), half or full width
  */
-export type OutbreakDashboardChartSize = 'small' | 'third' | 'half' | 'full';
+// charts: third / twoThirds / full of the row; cards: small (1/4) / half / full
+// (charts saved as half, before the widths in thirds, are shown as third)
+export type OutbreakDashboardChartSize = 'small' | 'third' | 'twoThirds' | 'half' | 'full';
+
+/**
+ * Direction of the bars (bar charts)
+ * - not set: automatic (horizontal when there are many categories or long labels)
+ */
+export type OutbreakDashboardBarOrientation = 'vertical' | 'horizontal';
 
 /**
  * Ranges of the numbers
@@ -135,6 +143,7 @@ export interface IOutbreakDashboardChart {
   order?: string[];
   bins?: IOutbreakDashboardBins;
   dateGroup?: OutbreakDashboardDateGroup;
+  orientation?: OutbreakDashboardBarOrientation;
   card?: IOutbreakDashboardCard;
 }
 
@@ -178,7 +187,7 @@ export interface IOutbreakDashboardVariable {
   variable: string;
   text: string;
   answerType?: string;
-  kind?: 'category' | 'location' | 'number' | 'date';
+  kind?: 'category' | 'location' | 'cluster' | 'number' | 'date';
   parent?: string;
   inactive?: boolean;
   answers: IOutbreakDashboardOption[];
@@ -264,11 +273,22 @@ export interface IOutbreakDashboardCategory {
  * Summary of the numbers
  */
 export interface IOutbreakDashboardNumberSummary {
+  n: number;
   min: number;
   max: number;
   mean: number;
   median: number;
   sd: number;
+
+  // boxplot: quartiles, whiskers (the farthest values up to 1.5 x IQR from the box) & the values beyond them
+  q1: number;
+  q3: number;
+  whiskerLow: number;
+  whiskerHigh: number;
+  outliers: {
+    value: number,
+    count: number
+  }[];
 }
 
 /**
@@ -299,6 +319,7 @@ export class OutbreakDashboardModel {
       eventInvestigationTemplate: 'event',
       caseFollowUpTemplate: 'update',
       contactFollowUpTemplate: 'event_repeat',
+      relationshipFields: 'share',
       labResultsTemplate: 'science'
     };
 
@@ -321,7 +342,8 @@ export class OutbreakDashboardModel {
       bar: 'bar_chart',
       pie: 'donut_large',
       histogram: 'leaderboard',
-      line: 'show_chart'
+      line: 'show_chart',
+      boxplot: 'candlestick_chart'
     };
 
   // icons of the cards
@@ -346,15 +368,26 @@ export class OutbreakDashboardModel {
   ];
 
   // colors of the cards
+  // icons of the widths
+  static readonly SIZE_ICONS: {
+    [size: string]: string
+  } = {
+      small: 'crop_square',
+      third: 'view_week',
+      twoThirds: 'view_quilt',
+      half: 'view_column',
+      full: 'view_agenda'
+    };
+
   static readonly CARD_COLORS: {
     [color: string]: string
   } = {
-      primary: '#2F7977',
-      blue: '#3B82C4',
-      orange: '#F2A541',
-      red: '#E4572E',
-      purple: '#7D5BA6',
-      green: '#4CB944'
+      primary: '#22867A',
+      blue: '#5A8EAC',
+      orange: '#EAB060',
+      red: '#C8664F',
+      purple: '#7A76A6',
+      green: '#6FA272'
     };
 
   // cards that can show a kind of variable (when the API doesn't say)
@@ -383,18 +416,18 @@ export class OutbreakDashboardModel {
 
   // colors of the charts
   static readonly PALETTE: string[] = [
-    '#2F7977',
-    '#3B82C4',
-    '#F2A541',
-    '#E4572E',
-    '#7D5BA6',
-    '#4CB944',
-    '#D64F8C',
-    '#1FA3B5',
-    '#9C6644',
-    '#64748B',
-    '#B5C93B',
-    '#5A67D8'
+    '#22867A',
+    '#5A8EAC',
+    '#EAB060',
+    '#C8664F',
+    '#7A76A6',
+    '#6FA272',
+    '#C26A8E',
+    '#3F9BA8',
+    '#9A7457',
+    '#6B7F88',
+    '#A9B85A',
+    '#5F74B5'
   ];
 
   /**
@@ -411,15 +444,20 @@ export class OutbreakDashboardModel {
   }
 
   /**
-   * Next size of a chart in the dashboard
-   * - charts: half => full => third => half
-   * - cards: small => half => full => small
+   * Widths that can be chosen (cards: 1/4, 1/2, whole row; charts: 1/3, 2/3, whole row)
    */
-  static nextSize(chart: IOutbreakDashboardChart): OutbreakDashboardChartSize {
-    if (chart?.chart === 'card') {
-      return chart.size === 'small' ? 'half' : (chart.size === 'half' ? 'full' : 'small');
-    }
-    return chart?.size === 'half' ? 'full' : (chart?.size === 'full' ? 'third' : 'half');
+  static sizesOf(chart: IOutbreakDashboardChart): OutbreakDashboardChartSize[] {
+    return chart?.chart === 'card' ?
+      ['small', 'half', 'full'] :
+      ['third', 'twoThirds', 'full'];
+  }
+
+  /**
+   * Width of a chart (an unknown one - e.g. charts saved as half - is the smallest)
+   */
+  static sizeOf(chart: IOutbreakDashboardChart): OutbreakDashboardChartSize {
+    const sizes: OutbreakDashboardChartSize[] = OutbreakDashboardModel.sizesOf(chart);
+    return sizes.indexOf(chart?.size) > -1 ? chart.size : sizes[0];
   }
 
   /**
@@ -436,7 +474,7 @@ export class OutbreakDashboardModel {
       variable: variable.variable,
       scale: suggestion.scale,
       chart: suggestion.chart,
-      size: suggestion.scale === 'date' || (variable.answers || []).length > 8 ? 'full' : 'half'
+      size: suggestion.scale === 'date' || (variable.answers || []).length > 8 ? 'full' : 'third'
     };
     OutbreakDashboardModel.completeChart(chart, variable);
     if (suggestion.bins && chart.scale === 'continuous') {
@@ -786,8 +824,10 @@ export class OutbreakDashboardModel {
     switch (scale) {
       case 'nominal':
         return ['bar', 'pie'];
+      case 'discrete':
+        return ['bar', 'boxplot'];
       case 'continuous':
-        return ['histogram'];
+        return ['histogram', 'boxplot'];
       case 'date':
         return ['line', 'bar'];
       default:
@@ -928,12 +968,42 @@ export class OutbreakDashboardModel {
       valueAt((n - 1) / 2) :
       (valueAt(n / 2 - 1) + valueAt(n / 2)) / 2;
 
+    // quartiles (linear interpolation between the closest positions)
+    const quantile = (p: number): number => {
+      const position: number = p * (n - 1);
+      const lower: number = Math.floor(position);
+      const upper: number = Math.ceil(position);
+      const lowerValue: number = valueAt(lower);
+      return lower === upper ?
+        lowerValue :
+        lowerValue + (valueAt(upper) - lowerValue) * (position - lower);
+    };
+    const q1: number = quantile(0.25);
+    const q3: number = quantile(0.75);
+
+    // whiskers: the farthest values up to 1.5 x IQR from the box; the others are outliers
+    const fenceLow: number = q1 - 1.5 * (q3 - q1);
+    const fenceHigh: number = q3 + 1.5 * (q3 - q1);
+    const inside = sorted.filter((item) => item.value >= fenceLow && item.value <= fenceHigh);
+    const outliers = sorted
+      .filter((item) => item.value < fenceLow || item.value > fenceHigh)
+      .map((item) => ({
+        value: item.value,
+        count: item.count
+      }));
+
     return {
+      n,
       min: sorted[0].value,
       max: sorted[sorted.length - 1].value,
       mean,
       median,
-      sd: Math.sqrt(variance)
+      sd: Math.sqrt(variance),
+      q1,
+      q3,
+      whiskerLow: inside.length ? inside[0].value : q1,
+      whiskerHigh: inside.length ? inside[inside.length - 1].value : q3,
+      outliers
     };
   }
 

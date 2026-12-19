@@ -183,6 +183,22 @@
       </div>
     </div>
 
+    <!-- Direction of the bars -->
+    <div *ngIf="single ? item.chart.chart === 'bar' : item.chartTypes.indexOf('bar') > -1" class="gd-odb-option">
+      <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BAR_ORIENTATION' | translate}}</label>
+      <div class="gd-odb-chips">
+        <button
+          *ngFor="let orientation of barOrientations"
+          type="button"
+          class="gd-odb-chip"
+          [class.gd-odb-chip-active]="(item.chart.orientation || 'auto') === orientation"
+          (click)="setOrientation(item, orientation)">
+          <mat-icon>{{barOrientationIcons[orientation]}}</mat-icon>
+          {{('LNG_PAGE_OUTBREAK_DASHBOARD_BAR_ORIENTATION_' + (orientation | uppercase)) | translate}}
+        </button>
+      </div>
+    </div>
+
     <!-- Title & size -->
     <div *ngIf="single" class="gd-odb-option gd-odb-option-wide gd-odb-title-size">
       <mat-form-field appearance="outline">
@@ -197,17 +213,8 @@
       <mat-button-toggle-group
         [(ngModel)]="item.chart.size"
         (ngModelChange)="refreshPreview(true)">
-        <mat-button-toggle *ngIf="item.chart.chart === 'card'" value="small">
-          <mat-icon>crop_square</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_SMALL' | translate}}
-        </mat-button-toggle>
-        <mat-button-toggle *ngIf="item.chart.chart !== 'card'" value="third">
-          <mat-icon>view_week</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_THIRD' | translate}}
-        </mat-button-toggle>
-        <mat-button-toggle value="half">
-          <mat-icon>view_column</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_HALF' | translate}}
-        </mat-button-toggle>
-        <mat-button-toggle value="full">
-          <mat-icon>view_agenda</mat-icon> {{'LNG_PAGE_OUTBREAK_DASHBOARD_SIZE_FULL' | translate}}
+        <mat-button-toggle *ngFor="let size of sizesOf(item.chart)" [value]="size">
+          <mat-icon>{{sizeIcons[size]}}</mat-icon> {{('LNG_PAGE_OUTBREAK_DASHBOARD_WIDTH_' + (size | uppercase)) | translate}}
         </mat-button-toggle>
       </mat-button-toggle-group>
     </div>

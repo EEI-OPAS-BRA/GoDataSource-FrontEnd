@@ -91,7 +91,16 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   readonly cardDisplays: string[] = ['both', 'number', 'percent'];
   readonly cardTops: number[] = [3, 4, 5, 6, 8, 10];
   readonly dateGroups: string[] = ['day', 'week', 'month'];
+  readonly barOrientations: string[] = ['auto', 'vertical', 'horizontal'];
+  readonly barOrientationIcons: { [orientation: string]: string } = {
+    auto: 'auto_awesome',
+    vertical: 'bar_chart',
+    horizontal: 'align_horizontal_left'
+  };
   readonly autoBinCounts: number[] = [5, 8, 10, 15];
+  // widths (cards: 1/4, 1/2, whole row; charts: 1/3, 2/3, whole row)
+  readonly sizeIcons = OutbreakDashboardModel.SIZE_ICONS;
+  readonly sizesOf = OutbreakDashboardModel.sizesOf;
 
   // create: steps
   step: 1 | 2 = 1;
@@ -222,6 +231,11 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
           // the same variable shown in another way
           item.chartTypes.push(chart.chart);
           item.chartIds[chart.chart] = chart.id;
+
+          // direction of the bars (the first chart may not be the bar chart)
+          if (chart.chart === 'bar' && chart.orientation) {
+            item.chart.orientation = chart.orientation;
+          }
         } else {
           item.keptCharts.push(JSON.parse(JSON.stringify(chart)));
         }
@@ -796,6 +810,24 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   }
 
   /**
+   * Direction of the bars (auto: horizontal when there are many categories or long labels)
+   */
+  setOrientation(item: IBuilderItem, orientation: string): void {
+    if (orientation === 'vertical' || orientation === 'horizontal') {
+      item.chart.orientation = orientation;
+    } else {
+      delete item.chart.orientation;
+    }
+
+    // more than one chart of the variable: show the bars in the preview
+    if ((item.chartTypes || []).indexOf('bar') > -1) {
+      item.chart.chart = 'bar';
+    }
+    item.reviewed = true;
+    this.refreshPreview(true, item);
+  }
+
+  /**
    * Chart as saved
    */
   private cleanChart(
@@ -816,17 +848,23 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
           item.chart.id
       );
       if (saved) {
-        chart.size = saved.size;
+        // charts saved as half (before the widths in thirds): the smallest width
+        chart.size = OutbreakDashboardModel.sizeOf(saved);
         chart.title = saved.title;
       } else {
         delete chart.title;
         chart.size = chartType === 'pie' ?
-          'half' :
+          'third' :
           OutbreakDashboardModel.chartFromSuggestion(item.source.key, item.variable).size;
       }
     }
     if (chart.title !== undefined && !(chart.title || '').trim()) {
       delete chart.title;
+    }
+
+    // direction: only bar charts
+    if (chart.chart !== 'bar') {
+      delete chart.orientation;
     }
     if (chart.scale === 'continuous' && chart.bins?.mode === 'custom' && !(chart.bins.edges || []).length) {
       chart.bins = {

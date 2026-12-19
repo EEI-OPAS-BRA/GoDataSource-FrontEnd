@@ -30,9 +30,9 @@ export class OutbreakDashboardCardViewComponent implements OnChanges {
   private static readonly LEVEL_COLORS: {
     [level: string]: string
   } = {
-      ok: '#4CB944',
-      warning: '#F2A541',
-      danger: '#E4572E'
+      ok: '#3E9A6A',
+      warning: '#D9962F',
+      danger: '#C8503A'
     };
 
   @Input() chart: IOutbreakDashboardChart;
