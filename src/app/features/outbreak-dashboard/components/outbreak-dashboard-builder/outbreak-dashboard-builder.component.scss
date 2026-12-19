@@ -669,6 +669,56 @@
   margin-top: 0;
 }
 
+/* Crossing with a 2nd variable (optional step) */
+.gd-odb-cross {
+  > .gd-odb-step-number {
+    margin-top: 0.8rem;
+  }
+}
+
+.gd-odb-cross-body {
+  background: rgba(var(--gd-primary-rgb), 0.04);
+  border: 1px dashed rgba(var(--gd-primary-rgb), 0.35);
+  border-radius: 1.2rem;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 1rem 1.2rem 0.4rem;
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.gd-odb-cross-title {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+
+  mat-icon {
+    color: var(--gd-primary);
+  }
+}
+
+.gd-odb-cross-optional {
+  background: rgba(var(--gd-primary-rgb), 0.1);
+  border-radius: 1rem;
+  color: var(--gd-primary);
+  font-size: 1.1rem;
+  padding: 0.1rem 0.8rem;
+}
+
+.gd-odb-cross-help {
+  color: #596E77;
+  margin-bottom: 0.4rem;
+}
+
+.gd-odb-cross-options {
+  padding-bottom: 0.8rem;
+}
+
 .gd-odb-title-size {
   mat-form-field {
     width: 100%;

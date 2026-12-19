@@ -349,6 +349,44 @@
   font-style: italic;
 }
 
+/* Table of a crossing */
+.gd-od-card-table-cross {
+  th,
+  td {
+    white-space: nowrap;
+  }
+
+  td small {
+    color: #6B7F88;
+    display: block;
+    font-size: 1.05rem;
+  }
+}
+
+.gd-od-card-table-by {
+  color: #6B7F88;
+  font-weight: 400;
+}
+
+.gd-od-card-table-total td {
+  border-top: 2px solid #DCE5E6;
+  font-weight: 700;
+}
+
+/* Crossing: icon in the subtitle & legend of the colors */
+.gd-od-card-cross-icon {
+  font-size: 1.4rem;
+  height: 1.4rem;
+  margin-right: 0.2rem;
+  vertical-align: -0.2rem;
+  width: 1.4rem;
+}
+
+.gd-od-card-chart-cross ::ng-deep .bb-legend-item text {
+  fill: #354C55;
+  font-size: 11.5px;
+}
+
 /* Notes */
 .gd-od-card-note {
   align-items: flex-start;

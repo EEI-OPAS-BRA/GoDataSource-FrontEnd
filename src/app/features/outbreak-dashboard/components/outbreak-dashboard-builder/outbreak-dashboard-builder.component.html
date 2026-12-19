@@ -206,7 +206,7 @@
         <input
           matInput
           maxlength="200"
-          [placeholder]="t(item.variable.text)"
+          [placeholder]="defaultTitle(item)"
           [(ngModel)]="item.chart.title"
           (ngModelChange)="refreshPreview(true)">
       </mat-form-field>
@@ -684,9 +684,138 @@
         </div>
       </div>
 
-      <!-- 3 - How to show it -->
-      <div *ngIf="singleItem" class="gd-odb-single-step gd-odb-single-step-options">
+      <!-- 3 - Crossing with a 2nd variable (optional) -->
+      <div *ngIf="singleItem && kind !== 'card'" class="gd-odb-single-step gd-odb-cross">
         <span class="gd-odb-step-number">3</span>
+        <div class="gd-odb-cross-body">
+          <div class="gd-odb-cross-title">
+            <mat-icon>join_inner</mat-icon>
+            <strong>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_STEP' | translate}}</strong>
+            <span class="gd-odb-cross-optional">{{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_OPTIONAL' | translate}}</span>
+          </div>
+          <small class="gd-odb-cross-help">
+            {{(canCross(singleItem) ? 'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_HELP' : 'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_NOT_POSSIBLE') | translate}}
+          </small>
+
+          <ng-container *ngIf="canCross(singleItem)">
+            <mat-form-field *ngIf="crossVariablesTotal > 8" appearance="outline" class="gd-odb-variable-search">
+              <mat-icon matPrefix>search</mat-icon>
+              <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_SEARCH' | translate}}</mat-label>
+              <input matInput [ngModel]="crossVariableSearch" (ngModelChange)="changeCrossSearch($event)">
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_VARIABLE' | translate}}</mat-label>
+              <mat-select [ngModel]="crossValue(singleItem)" (ngModelChange)="changeCross(singleItem, $event)">
+                <mat-select-trigger>
+                  {{crossVariableOf(singleItem) ? (t(crossVariableOf(singleItem).text) || crossVariableOf(singleItem).variable) : ('LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_NONE' | translate)}}
+                </mat-select-trigger>
+                <mat-option value="">
+                  <span class="gd-odb-variable-option-text">{{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_NONE' | translate}}</span>
+                </mat-option>
+                <mat-optgroup *ngFor="let group of crossGroups; trackBy: trackCrossGroup" [label]="group.source.label | translate">
+                  <mat-option
+                    *ngFor="let variable of group.variables; trackBy: trackCrossVariable"
+                    [value]="group.source.key + '::' + variable.variable"
+                    class="gd-odb-variable-option">
+                    <span class="gd-odb-variable-option-text">{{t(variable.text) || variable.variable}}</span>
+                    <small>
+                      <mat-icon>{{scaleIcons[variable.suggestion.scale]}}</mat-icon>
+                      {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_ANSWERED' | translate: {answered: variable.answered, total: group.source.total} }}
+                    </small>
+                  </mat-option>
+                </mat-optgroup>
+              </mat-select>
+            </mat-form-field>
+          </ng-container>
+
+          <!-- Options of the crossing -->
+          <div *ngIf="singleItem.chart.cross" class="gd-odb-options gd-odb-options-single gd-odb-cross-options">
+            <!-- How the 2nd variable is shown -->
+            <div *ngIf="singleItem.chart.chart === 'bar' || singleItem.chart.chart === 'histogram'" class="gd-odb-option gd-odb-option-wide">
+              <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_MODE' | translate}}</label>
+              <div class="gd-odb-chips">
+                <button
+                  *ngFor="let mode of crossModes"
+                  type="button"
+                  class="gd-odb-chip"
+                  [class.gd-odb-chip-active]="(singleItem.chart.crossMode || 'stacked') === mode"
+                  [matTooltip]="('LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_MODE_' + (mode | uppercase) + '_DESCRIPTION') | translate"
+                  (click)="setCrossMode(singleItem, mode)">
+                  <mat-icon>{{crossModeIcons[mode]}}</mat-icon>
+                  {{('LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_MODE_' + (mode | uppercase)) | translate}}
+                </button>
+              </div>
+            </div>
+
+            <!-- Kind of the 2nd variable (only when it can be read in more than one way) -->
+            <div *ngIf="crossScalesOfItem(singleItem).length > 1" class="gd-odb-option">
+              <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_SCALE' | translate}}</label>
+              <div class="gd-odb-chips">
+                <button
+                  *ngFor="let scale of crossScalesOfItem(singleItem)"
+                  type="button"
+                  class="gd-odb-chip"
+                  [class.gd-odb-chip-active]="singleItem.chart.cross.scale === scale"
+                  [matTooltip]="('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (scale | uppercase) + '_DESCRIPTION') | translate"
+                  (click)="setCrossScale(singleItem, scale)">
+                  <mat-icon>{{scaleIcons[scale]}}</mat-icon>
+                  {{('LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (scale | uppercase)) | translate}}
+                </button>
+              </div>
+            </div>
+
+            <!-- Grouping of the dates of the 2nd variable -->
+            <div *ngIf="singleItem.chart.cross.scale === 'date'" class="gd-odb-option">
+              <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_DATE_GROUP' | translate}}</label>
+              <div class="gd-odb-chips">
+                <button
+                  *ngFor="let group of dateGroups"
+                  type="button"
+                  class="gd-odb-chip"
+                  [class.gd-odb-chip-active]="singleItem.chart.cross.dateGroup === group"
+                  (click)="setCrossDateGroup(singleItem, group)">
+                  {{('LNG_PAGE_OUTBREAK_DASHBOARD_DATE_GROUP_' + (group | uppercase)) | translate}}
+                </button>
+              </div>
+            </div>
+
+            <!-- Ranges of the numbers of the 2nd variable -->
+            <div *ngIf="singleItem.chart.cross.scale === 'continuous'" class="gd-odb-option gd-odb-option-wide">
+              <label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_BINS' | translate}}</label>
+              <div class="gd-odb-chips">
+                <button
+                  *ngFor="let count of autoBinCounts"
+                  type="button"
+                  class="gd-odb-chip gd-odb-chip-small"
+                  [class.gd-odb-chip-active]="singleItem.chart.cross.bins?.mode !== 'custom' && (singleItem.chart.cross.bins?.count || 5) === count"
+                  (click)="setCrossBins(singleItem, 'auto', count)">
+                  {{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_BINS_COUNT' | translate: {count: count} }}
+                </button>
+                <button
+                  type="button"
+                  class="gd-odb-chip gd-odb-chip-small"
+                  [class.gd-odb-chip-active]="singleItem.chart.cross.bins?.mode === 'custom'"
+                  (click)="setCrossBins(singleItem, 'custom')">
+                  {{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BINS_CUSTOM' | translate}}
+                </button>
+              </div>
+              <mat-form-field *ngIf="singleItem.chart.cross.bins?.mode === 'custom'" appearance="outline" class="gd-odb-edges">
+                <mat-label>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BINS_EDGES' | translate}}</mat-label>
+                <input
+                  matInput
+                  [ngModel]="crossEdgesText"
+                  (ngModelChange)="setCrossEdgesText(singleItem, $event)"
+                  placeholder="18, 30, 45, 60">
+                <mat-hint>{{'LNG_PAGE_OUTBREAK_DASHBOARD_BUILDER_BINS_EDGES_HELP' | translate}}</mat-hint>
+              </mat-form-field>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 - How to show it -->
+      <div *ngIf="singleItem" class="gd-odb-single-step gd-odb-single-step-options">
+        <span class="gd-odb-step-number">{{kind === 'card' ? 3 : 4}}</span>
         <ng-container *ngTemplateOutlet="chartOptions; context: {item: singleItem, single: true}"></ng-container>
       </div>
     </div>
@@ -694,7 +823,7 @@
     <!-- 4 - Preview -->
     <div class="gd-odb-preview">
       <div class="gd-odb-preview-label">
-        <span class="gd-odb-step-number">4</span>
+        <span class="gd-odb-step-number">{{kind === 'card' ? 4 : 5}}</span>
         {{'LNG_PAGE_OUTBREAK_DASHBOARD_ADD_CHART_PREVIEW' | translate}}
       </div>
       <div *ngIf="!singleItem" class="gd-odb-preview-empty">
@@ -705,6 +834,7 @@
         <app-outbreak-dashboard-chart
           [chart]="singleItem.chart"
           [variable]="singleItem.variable"
+          [crossVariable]="crossVariableOf(singleItem)"
           [sourceLabel]="singleItem.source.label"
           [statistics]="preview"
           [loading]="previewLoading"

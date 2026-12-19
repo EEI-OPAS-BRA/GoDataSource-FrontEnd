@@ -13,6 +13,7 @@ import {
   IOutbreakDashboardCard,
   IOutbreakDashboardCategory,
   IOutbreakDashboardChart,
+  IOutbreakDashboardCross,
   IOutbreakDashboardFilters,
   IOutbreakDashboardSource,
   IOutbreakDashboardStatistics,
@@ -21,6 +22,7 @@ import {
   OutbreakDashboardCardMetric,
   OutbreakDashboardCardPreset,
   OutbreakDashboardChartType,
+  OutbreakDashboardCrossMode,
   OutbreakDashboardModel,
   OutbreakDashboardScale
 } from '../../../../core/models/outbreak-dashboard.model';
@@ -98,6 +100,14 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
     horizontal: 'align_horizontal_left'
   };
   readonly autoBinCounts: number[] = [5, 8, 10, 15];
+  // crossing: kinds of variable that can be crossed & how the 2nd variable is shown
+  readonly crossScales: OutbreakDashboardScale[] = ['nominal', 'ordinal', 'discrete', 'continuous', 'date'];
+  readonly crossModes: OutbreakDashboardCrossMode[] = ['stacked', 'grouped', 'percent'];
+  readonly crossModeIcons: { [mode: string]: string } = {
+    stacked: 'stacked_bar_chart',
+    grouped: 'bar_chart',
+    percent: 'percent'
+  };
   // widths (cards: 1/4, 1/2, whole row; charts: 1/3, 2/3, whole row)
   readonly sizeIcons = OutbreakDashboardModel.SIZE_ICONS;
   readonly sizesOf = OutbreakDashboardModel.sizesOf;
@@ -149,6 +159,14 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
   singleVariableName: string;
   singleItem: IBuilderItem;
   singleVariableSearch: string = '';
+  crossVariableSearch: string = '';
+  crossEdgesText: string = '';
+  // variables that can be crossed (kept: a new list at each check would redraw the select without end)
+  crossGroups: {
+    source: IOutbreakDashboardSource,
+    variables: IOutbreakDashboardVariable[]
+  }[] = [];
+  crossVariablesTotal: number = 0;
   preview: IOutbreakDashboardStatistics;
   previewLoading: boolean = false;
   previewFailed: boolean = false;
@@ -613,6 +631,10 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
 
     OutbreakDashboardModel.completeChart(item.chart, item.variable, this.variables.scaleCharts);
     this.keepAllowedCharts(item);
+    this.keepValidCross(item);
+    if (item === this.singleItem) {
+      this.refreshCrossGroups();
+    }
 
     // cards that can't show the kind of variable
     const presets: OutbreakDashboardCardPreset[] = this.cardsOf(item);
@@ -678,6 +700,12 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
    * Charts that can show the kind of variable of an item
    */
   chartsOf(item: IBuilderItem): OutbreakDashboardChartType[] {
+    // crossing: the charts of what is on the axis (the date, if any), without pie
+    if (item.chart.cross) {
+      const axisScale: OutbreakDashboardScale = item.chart.cross.scale === 'date' ? 'date' : item.chart.scale;
+      return ((this.variables?.scaleCharts || {})[axisScale] || OutbreakDashboardModel.chartsOfScale(axisScale))
+        .filter((chart) => chart !== 'pie');
+    }
     const charts: OutbreakDashboardChartType[] = (this.variables?.scaleCharts || {})[item.chart.scale] || OutbreakDashboardModel.chartsOfScale(item.chart.scale);
     return OutbreakDashboardModel.isMultiple(item.variable) ?
       charts.filter((chart) => chart !== 'pie') :
@@ -865,6 +893,20 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
     // direction: only bar charts
     if (chart.chart !== 'bar') {
       delete chart.orientation;
+    }
+
+    // crossing: only charts
+    if (chart.chart === 'card' || !chart.cross) {
+      delete chart.cross;
+      delete chart.crossMode;
+    } else if (chart.cross.scale === 'continuous') {
+      if (chart.cross.bins?.mode === 'custom' && !(chart.cross.bins.edges || []).length) {
+        chart.cross.bins = {
+          mode: 'auto'
+        };
+      }
+    } else {
+      delete chart.cross.bins;
     }
     if (chart.scale === 'continuous' && chart.bins?.mode === 'custom' && !(chart.bins.edges || []).length) {
       chart.bins = {
@@ -1286,7 +1328,259 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
     }
     item.expanded = true;
     this.singleItem = item;
+    this.crossVariableSearch = '';
+    this.crossEdgesText = (item.chart.cross?.bins?.edges || []).join(', ');
+    this.refreshCrossGroups();
     this.refreshPreview();
+  }
+
+  /**
+   * Variables that can be crossed with the one of the single chart (after a change of the variable, its kind, the crossing or the search)
+   */
+  refreshCrossGroups(): void {
+    this.crossGroups = this.singleItem ? this.crossSourcesOf(this.singleItem) : [];
+    this.crossVariablesTotal = this.singleItem ?
+      this.crossSourcesOf(this.singleItem, '').reduce((sum, group) => sum + group.variables.length, 0) :
+      0;
+  }
+
+  /**
+   * Search of the variables to cross
+   */
+  changeCrossSearch(text: string): void {
+    this.crossVariableSearch = text;
+    this.refreshCrossGroups();
+  }
+
+  /**
+   * Same groups / options between checks
+   */
+  trackCrossGroup(_index: number, group: { source: IOutbreakDashboardSource }): string {
+    return group.source.key;
+  }
+  trackCrossVariable(_index: number, variable: IOutbreakDashboardVariable): string {
+    return variable.variable;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Crossing of 2 variables
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Kinds of a variable that can be crossed
+   */
+  private crossScalesOf(variable: IOutbreakDashboardVariable, otherScale?: OutbreakDashboardScale): OutbreakDashboardScale[] {
+    const allowed: OutbreakDashboardScale[] = this.variables?.crossScales || this.crossScales;
+    return (variable?.scales || []).filter((scale) =>
+      allowed.indexOf(scale) > -1 &&
+      // 2 dates: no
+      !(scale === 'date' && otherScale === 'date')
+    );
+  }
+
+  /**
+   * The variable of the item can be crossed (in its current kind)
+   */
+  canCross(item: IBuilderItem): boolean {
+    return !!item && item.chart.chart !== 'card' && (this.variables?.crossScales || this.crossScales).indexOf(item.chart.scale) > -1;
+  }
+
+  /**
+   * Variables that can be crossed with the one of the item: of the sources with the same records (search)
+   */
+  crossSourcesOf(item: IBuilderItem, searchText: string = this.crossVariableSearch): {
+    source: IOutbreakDashboardSource,
+    variables: IOutbreakDashboardVariable[]
+  }[] {
+    if (!this.canCross(item)) {
+      return [];
+    }
+    const search: string = (searchText || '').trim().toLowerCase();
+    const records: string = item.source.records;
+    return this.sources
+      .filter((source) => source.allowed && (source.key === item.source.key || (!!records && source.records === records)))
+      .map((source) => ({
+        source,
+        variables: source.variables.filter((variable) =>
+          !(source.key === item.source.key && variable.variable === item.variable.variable) &&
+          this.crossScalesOf(variable, item.chart.scale).length > 0 &&
+          (!search || `${this.t(variable.text)} ${variable.variable}`.toLowerCase().indexOf(search) > -1)
+        )
+      }))
+      .filter((group) => group.variables.length > 0);
+  }
+
+  /**
+   * Value of the 2nd variable in the select ("source::variable"; empty: none)
+   */
+  crossValue(item: IBuilderItem): string {
+    return item?.chart.cross ? `${item.chart.cross.source}::${item.chart.cross.variable}` : '';
+  }
+
+  /**
+   * Source & variable of the crossing of the item
+   */
+  crossSourceOf(item: IBuilderItem): IOutbreakDashboardSource {
+    return item?.chart.cross ? this.sources.find((source) => source.key === item.chart.cross.source) : undefined;
+  }
+  crossVariableOf(item: IBuilderItem): IOutbreakDashboardVariable {
+    return this.crossSourceOf(item)?.variables.find((variable) => variable.variable === item.chart.cross.variable);
+  }
+
+  /**
+   * Kinds of the 2nd variable that can be chosen
+   */
+  crossScalesOfItem(item: IBuilderItem): OutbreakDashboardScale[] {
+    return this.crossScalesOf(this.crossVariableOf(item), item.chart.scale);
+  }
+
+  /**
+   * Cross the variable of the item with another one (empty: no crossing)
+   */
+  changeCross(item: IBuilderItem, value: string): void {
+    const [sourceKey, variableName] = (value || '').split('::');
+    const source = this.sources.find((entry) => entry.key === sourceKey);
+    const variable = source?.variables.find((entry) => entry.variable === variableName);
+    if (!variable) {
+      delete item.chart.cross;
+      delete item.chart.crossMode;
+    } else {
+      const scales: OutbreakDashboardScale[] = this.crossScalesOf(variable, item.chart.scale);
+      const scale: OutbreakDashboardScale = scales.indexOf(variable.suggestion.scale) > -1 ? variable.suggestion.scale : scales[0];
+      const cross: IOutbreakDashboardCross = {
+        source: source.key,
+        variable: variable.variable,
+        scale
+      };
+      this.completeCross(cross, variable);
+      item.chart.cross = cross;
+      item.chart.crossMode = item.chart.crossMode || 'stacked';
+      this.crossEdgesText = (cross.bins?.edges || []).join(', ');
+
+      // 2 variables: a wider chart
+      if (item.chart.size === 'third') {
+        item.chart.size = 'twoThirds';
+      }
+    }
+    this.keepCrossChart(item);
+    item.reviewed = true;
+    this.refreshPreview(false, item);
+  }
+
+  /**
+   * Options of the kind of the 2nd variable (ranges / grouping of the dates)
+   */
+  private completeCross(cross: IOutbreakDashboardCross, variable: IOutbreakDashboardVariable): void {
+    delete cross.bins;
+    delete cross.dateGroup;
+    if (cross.scale === 'continuous') {
+      // suggested ranges of the variable (e.g. age groups), else automatic
+      cross.bins = variable.suggestion.bins?.mode === 'custom' && variable.suggestion.bins.edges?.length ?
+        JSON.parse(JSON.stringify(variable.suggestion.bins)) :
+        {
+          mode: 'auto',
+          count: 5
+        };
+    }
+    if (cross.scale === 'date') {
+      cross.dateGroup = variable.suggestion.dateGroup || 'week';
+    }
+  }
+
+  /**
+   * Chart that can show the crossing (e.g. pie => bars)
+   */
+  private keepCrossChart(item: IBuilderItem): void {
+    const charts: OutbreakDashboardChartType[] = this.chartsOf(item);
+    if (item.chart.chart !== 'card' && charts.indexOf(item.chart.chart) < 0) {
+      item.chart.chart = charts[0];
+    }
+  }
+
+  /**
+   * The crossing is removed when the kinds of the 2 variables can no longer be crossed
+   */
+  private keepValidCross(item: IBuilderItem): void {
+    if (!item.chart.cross) {
+      return;
+    }
+    const scales: OutbreakDashboardScale[] = this.crossScalesOfItem(item);
+    if (!this.canCross(item) || !scales.length) {
+      delete item.chart.cross;
+      delete item.chart.crossMode;
+    } else if (scales.indexOf(item.chart.cross.scale) < 0) {
+      item.chart.cross.scale = scales[0];
+      this.completeCross(item.chart.cross, this.crossVariableOf(item));
+    }
+    this.keepCrossChart(item);
+  }
+
+  /**
+   * Kind of the 2nd variable
+   */
+  setCrossScale(item: IBuilderItem, scale: OutbreakDashboardScale): void {
+    item.chart.cross.scale = scale;
+    this.completeCross(item.chart.cross, this.crossVariableOf(item));
+    this.crossEdgesText = (item.chart.cross.bins?.edges || []).join(', ');
+    this.keepCrossChart(item);
+    this.refreshPreview(false, item);
+  }
+
+  /**
+   * How the 2nd variable is shown
+   */
+  setCrossMode(item: IBuilderItem, mode: OutbreakDashboardCrossMode): void {
+    item.chart.crossMode = mode;
+    this.refreshPreview(true, item);
+  }
+
+  /**
+   * Grouping of the dates of the 2nd variable
+   */
+  setCrossDateGroup(item: IBuilderItem, group: string): void {
+    item.chart.cross.dateGroup = group as any;
+    this.refreshPreview(true, item);
+  }
+
+  /**
+   * Ranges of the numbers of the 2nd variable: automatic (count) / chosen limits
+   */
+  setCrossBins(item: IBuilderItem, mode: 'auto' | 'custom', count?: number): void {
+    if (mode === 'custom') {
+      const edges: number[] = this.parseEdges(this.crossEdgesText);
+      item.chart.cross.bins = {
+        mode,
+        edges: edges.length ? edges : (this.crossVariableOf(item)?.suggestion.bins?.edges || [])
+      };
+      if (!this.crossEdgesText) {
+        this.crossEdgesText = item.chart.cross.bins.edges.join(', ');
+      }
+    } else {
+      item.chart.cross.bins = count ? {
+        mode,
+        count
+      } : {
+        mode
+      };
+    }
+    this.refreshPreview(true, item);
+  }
+  setCrossEdgesText(item: IBuilderItem, text: string): void {
+    this.crossEdgesText = text;
+    item.chart.cross.bins = {
+      mode: 'custom',
+      edges: this.parseEdges(text)
+    };
+    this.refreshPreview(true, item);
+  }
+
+  /**
+   * Default title of the chart (crossing: "1st variable × 2nd variable")
+   */
+  defaultTitle(item: IBuilderItem): string {
+    const title: string = this.t(item.variable.text) || item.variable.variable;
+    const crossVariable: IOutbreakDashboardVariable = item.chart.cross ? this.crossVariableOf(item) : undefined;
+    return crossVariable ? `${title} × ${this.t(crossVariable.text) || crossVariable.variable}` : title;
   }
 
   /**
@@ -1309,7 +1603,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
 
     // same data: redraw
     const chart = this.singleItem.chart;
-    const key: string = `${chart.source}|${chart.variable}|${chart.scale}`;
+    const key: string = OutbreakDashboardModel.dataKey(chart);
     if (lookOnly || key === this._previewKey) {
       this.previewVersion++;
       this.singleItem = Object.assign({}, this.singleItem, {
@@ -1324,7 +1618,7 @@ export class OutbreakDashboardBuilderComponent implements OnChanges, OnDestroy {
     this.previewFailed = false;
     this.preview = null;
     this._previewSubscription = this.outbreakDashboardDataService
-      .getStatistics(this.outbreakId, chart.source, chart.variable, chart.scale, this.filters || {})
+      .getStatistics(this.outbreakId, chart.source, chart.variable, chart.scale, this.filters || {}, chart.cross)
       .subscribe({
         next: (statistics) => {
           this.preview = statistics;

@@ -225,7 +225,7 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
     this._statisticsSubscription = from(charts)
       .pipe(
         mergeMap((chart) => this.outbreakDashboardDataService
-          .getStatistics(this.outbreak.id, chart.source, chart.variable, chart.scale, this.filters)
+          .getStatistics(this.outbreak.id, chart.source, chart.variable, chart.scale, this.filters, chart.cross)
           .pipe(
             catchError(() => of(null)),
             mergeMap((statistics) => of({
@@ -265,6 +265,17 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
    */
   sourceOf(chart: IOutbreakDashboardChart): IOutbreakDashboardSource {
     return (this.variables?.sources || []).find((source) => source.key === chart.source);
+  }
+
+  /**
+   * 2nd variable of a chart (crossing)
+   */
+  crossVariableOf(chart: IOutbreakDashboardChart): IOutbreakDashboardVariable {
+    if (!chart.cross) {
+      return undefined;
+    }
+    const source = (this.variables?.sources || []).find((item) => item.key === chart.cross.source);
+    return source?.variables.find((variable) => variable.variable === chart.cross.variable);
   }
 
   /**
@@ -405,7 +416,7 @@ export class OutbreakDashboardComponent implements OnInit, OnDestroy {
     return charts
       .filter((chart) => {
         const old = previous.find((entry) => entry.id === chart.id);
-        return !old || old.source !== chart.source || old.variable !== chart.variable || old.scale !== chart.scale || !this.states[chart.id]?.statistics;
+        return !old || OutbreakDashboardModel.dataKey(old) !== OutbreakDashboardModel.dataKey(chart) || !this.states[chart.id]?.statistics;
       })
       .map((chart) => chart.id);
   }

@@ -130,6 +130,23 @@ export interface IOutbreakDashboardBins {
 }
 
 /**
+ * How the 2nd variable of a crossing is shown
+ * - stacked: the parts of each bar on top of each other; grouped: side by side; percent: each bar is 100%
+ */
+export type OutbreakDashboardCrossMode = 'stacked' | 'grouped' | 'percent';
+
+/**
+ * 2nd variable of a chart (crossing): of a source with the same records (e.g. fields & questionnaire of the cases)
+ */
+export interface IOutbreakDashboardCross {
+  source: string;
+  variable: string;
+  scale: OutbreakDashboardScale;
+  bins?: IOutbreakDashboardBins;
+  dateGroup?: OutbreakDashboardDateGroup;
+}
+
+/**
  * Chart of the dashboard
  */
 export interface IOutbreakDashboardChart {
@@ -144,6 +161,8 @@ export interface IOutbreakDashboardChart {
   bins?: IOutbreakDashboardBins;
   dateGroup?: OutbreakDashboardDateGroup;
   orientation?: OutbreakDashboardBarOrientation;
+  cross?: IOutbreakDashboardCross;
+  crossMode?: OutbreakDashboardCrossMode;
   card?: IOutbreakDashboardCard;
 }
 
@@ -204,6 +223,8 @@ export interface IOutbreakDashboardSource {
   key: string;
   label: string;
   description?: string;
+  // what the records are (variables of sources with the same records can be crossed)
+  records?: string;
   allowed: boolean;
   total: number;
   variables: IOutbreakDashboardVariable[];
@@ -223,6 +244,8 @@ export interface IOutbreakDashboardVariables {
     [scale: string]: OutbreakDashboardCardMetric[]
   };
   dateGroups: OutbreakDashboardDateGroup[];
+  crossScales?: OutbreakDashboardScale[];
+  crossModes?: OutbreakDashboardCrossMode[];
   sources: IOutbreakDashboardSource[];
 }
 
@@ -257,6 +280,23 @@ export interface IOutbreakDashboardStatistics {
     [value: string]: string
   };
   variableNotFound?: boolean;
+  // crossing: records with both answers & count of each pair of answers
+  cross?: {
+    source?: string,
+    variable?: string,
+    scale?: OutbreakDashboardScale,
+    multiple?: boolean,
+    answered?: number,
+    values?: {
+      value: any,
+      value2: any,
+      count: number
+    }[],
+    labels?: {
+      [value: string]: string
+    },
+    variableNotFound?: boolean
+  };
 }
 
 /**
@@ -299,6 +339,31 @@ export interface IOutbreakDashboardSeries {
   // percent of the answered records (multiple answers: a record can be in several categories)
   base: number;
   numbers?: IOutbreakDashboardNumberSummary;
+  // key of the category of an answer (null: in none)
+  keyOf?: (value: any) => string;
+}
+
+/**
+ * Data of a crossing, ready to be shown
+ * - axis: categories on the axis (the date when there is one, else the 1st variable)
+ * - groups: categories of the other variable (colors / boxes)
+ * - counts: count of each pair (axis key => group key => count)
+ * - numbers: summary of the numbers of the 1st variable in each group (boxplot)
+ */
+export interface IOutbreakDashboardCrossSeries {
+  axis: IOutbreakDashboardCategory[];
+  groups: IOutbreakDashboardCategory[];
+  counts: {
+    [axisKey: string]: {
+      [groupKey: string]: number
+    }
+  };
+  // the axis is the 2nd variable (a date crossed with the 1st variable)
+  swapped: boolean;
+  numbers?: {
+    [groupKey: string]: IOutbreakDashboardNumberSummary
+  };
+  answered: number;
 }
 
 /**
@@ -307,6 +372,10 @@ export interface IOutbreakDashboardSeries {
 export class OutbreakDashboardModel {
   // charts that are created at once by the builder (the others can be chosen afterwards)
   static readonly MAX_SUGGESTED_CHARTS: number = 12;
+
+  // crossing: most colors (the other answers are joined) & key of the joined answers
+  static readonly MAX_CROSS_GROUPS: number = 10;
+  static readonly CROSS_OTHERS: string = '__others__';
 
   // icons of the sources
   static readonly SOURCE_ICONS: {
@@ -1117,7 +1186,8 @@ export class OutbreakDashboardModel {
 
       return {
         base,
-        categories: keys.map((key) => toCategory(key, labelOf(key), counts[key] || 0))
+        categories: keys.map((key) => toCategory(key, labelOf(key), counts[key] || 0)),
+        keyOf: (value: any) => value === null || value === undefined ? null : String(value)
       };
     }
 
@@ -1150,7 +1220,8 @@ export class OutbreakDashboardModel {
         return {
           base,
           numbers: summary,
-          categories: sorted.map((item) => toCategory(String(item.value), OutbreakDashboardModel.formatNumber(item.value, 2), item.count))
+          categories: sorted.map((item) => toCategory(String(item.value), OutbreakDashboardModel.formatNumber(item.value, 2), item.count)),
+          keyOf: (value: any) => typeof value === 'number' ? String(value) : null
         };
       }
 
@@ -1163,12 +1234,12 @@ export class OutbreakDashboardModel {
         undefined;
       const labels: string[] = OutbreakDashboardModel.getBinLabels(edges, integers, texts, firstFrom);
       const counts: number[] = labels.map(() => 0);
+      const binOf = (value: number): number => {
+        const index: number = edges.findIndex((edge) => value <= edge);
+        return index < 0 ? edges.length : index;
+      };
       numbers.forEach((item) => {
-        let index: number = edges.findIndex((edge) => item.value <= edge);
-        if (index < 0) {
-          index = edges.length;
-        }
-        counts[index] += item.count;
+        counts[binOf(item.value)] += item.count;
       });
 
       // custom ranges show every range; automatic ones drop the empty ranges at the ends
@@ -1190,7 +1261,8 @@ export class OutbreakDashboardModel {
       return {
         base,
         numbers: summary,
-        categories
+        categories,
+        keyOf: (value: any) => typeof value === 'number' ? `bin${binOf(value)}` : null
       };
     }
 
@@ -1216,7 +1288,8 @@ export class OutbreakDashboardModel {
       const allKeys: string[] = OutbreakDashboardModel.dateGroupRange(keys[0], keys[keys.length - 1], group);
       return {
         base,
-        categories: allKeys.map((key) => toCategory(key, OutbreakDashboardModel.dateGroupLabel(key, group, texts.dateFormat), counts[key] || 0))
+        categories: allKeys.map((key) => toCategory(key, OutbreakDashboardModel.dateGroupLabel(key, group, texts.dateFormat), counts[key] || 0)),
+        keyOf: (value: any) => typeof value === 'string' ? OutbreakDashboardModel.dateGroupKey(value, group) : null
       };
     }
 
@@ -1224,5 +1297,157 @@ export class OutbreakDashboardModel {
       base,
       categories: []
     };
+  }
+
+  /**
+   * What the data of a chart depends on (when it changes, the data must be loaded again)
+   */
+  static dataKey(chart: IOutbreakDashboardChart): string {
+    const cross: string = chart.cross ? `|${chart.cross.source}|${chart.cross.variable}|${chart.cross.scale}` : '';
+    return `${chart.source}|${chart.variable}|${chart.scale}${cross}`;
+  }
+
+  /**
+   * Data of a crossing of 2 variables, ready to be shown
+   * - the date (if any) goes on the axis, else the 1st variable; the other one gives the colors / boxes
+   * - at most MAX_CROSS_GROUPS colors: the less frequent answers are joined in "others"
+   */
+  static buildCrossSeries(
+    chart: IOutbreakDashboardChart,
+    variable: IOutbreakDashboardVariable,
+    crossVariable: IOutbreakDashboardVariable,
+    statistics: IOutbreakDashboardStatistics,
+    translate: (token: string) => string,
+    texts: {
+      upTo: string,
+      between: string,
+      orMore: string,
+      others: string,
+      othersGroup: string,
+      dateFormat: string
+    }
+  ): IOutbreakDashboardCrossSeries {
+    const cross = statistics?.cross;
+    if (!chart?.cross || !cross || cross.variableNotFound) {
+      return null;
+    }
+    const pairs = cross.values || [];
+    const answered: number = cross.answered || 0;
+
+    // answers of each variable (only the records with both answers)
+    const sum = (getValue: (pair: { value: any, value2: any }) => any) => {
+      const counts = new Map<any, number>();
+      pairs.forEach((pair) => counts.set(getValue(pair), (counts.get(getValue(pair)) || 0) + pair.count));
+      return Array.from(counts.entries()).map(([value, count]) => ({
+        value,
+        count
+      }));
+    };
+    const first: IOutbreakDashboardSeries = OutbreakDashboardModel.buildSeries(
+      chart,
+      variable,
+      Object.assign({}, statistics, {
+        answered,
+        values: sum((pair) => pair.value)
+      }),
+      translate,
+      texts
+    );
+    const second: IOutbreakDashboardSeries = OutbreakDashboardModel.buildSeries(
+      Object.assign({}, chart, {
+        scale: chart.cross.scale,
+        bins: chart.cross.bins,
+        dateGroup: chart.cross.dateGroup,
+        order: undefined
+      }),
+      crossVariable,
+      Object.assign({}, statistics, {
+        scale: chart.cross.scale,
+        answered,
+        labels: cross.labels,
+        values: sum((pair) => pair.value2)
+      }),
+      translate,
+      texts
+    );
+    if (!first.keyOf || !second.keyOf) {
+      return null;
+    }
+
+    // the date goes on the axis
+    const swapped: boolean = chart.cross.scale === 'date';
+    const axisSeries: IOutbreakDashboardSeries = swapped ? second : first;
+    const groupSeries: IOutbreakDashboardSeries = swapped ? first : second;
+
+    // colors: the answers that exist, the most frequent ones (the order of the answers is kept)
+    let groups: IOutbreakDashboardCategory[] = groupSeries.categories.filter((category) => category.count > 0);
+    const joined: {
+      [key: string]: string
+    } = {};
+    if (groups.length > OutbreakDashboardModel.MAX_CROSS_GROUPS) {
+      const kept = new Set<string>(groups
+        .slice()
+        .sort((a, b) => b.count - a.count)
+        .slice(0, OutbreakDashboardModel.MAX_CROSS_GROUPS - 1)
+        .map((category) => category.key));
+      let othersCount: number = 0;
+      groups.forEach((category) => {
+        if (!kept.has(category.key)) {
+          joined[category.key] = OutbreakDashboardModel.CROSS_OTHERS;
+          othersCount += category.count;
+        }
+      });
+      groups = groups.filter((category) => kept.has(category.key));
+      groups.push({
+        key: OutbreakDashboardModel.CROSS_OTHERS,
+        label: texts.othersGroup,
+        count: othersCount,
+        percent: answered ? (othersCount * 100) / answered : 0
+      });
+    }
+
+    // count of each pair
+    const counts: IOutbreakDashboardCrossSeries['counts'] = {};
+    const groupNumbers: {
+      [groupKey: string]: {
+        value: number,
+        count: number
+      }[]
+    } = {};
+    pairs.forEach((pair) => {
+      const firstKey: string = first.keyOf(pair.value);
+      const secondKey: string = second.keyOf(pair.value2);
+      if (firstKey === null || secondKey === null) {
+        return;
+      }
+      const axisKey: string = swapped ? secondKey : firstKey;
+      let groupKey: string = swapped ? firstKey : secondKey;
+      groupKey = joined[groupKey] || groupKey;
+      counts[axisKey] = counts[axisKey] || {};
+      counts[axisKey][groupKey] = (counts[axisKey][groupKey] || 0) + pair.count;
+
+      // numbers of the 1st variable in each group (boxplot)
+      if (!swapped && typeof pair.value === 'number') {
+        (groupNumbers[groupKey] = groupNumbers[groupKey] || []).push({
+          value: pair.value,
+          count: pair.count
+        });
+      }
+    });
+
+    const result: IOutbreakDashboardCrossSeries = {
+      axis: axisSeries.categories,
+      groups,
+      counts,
+      swapped,
+      answered
+    };
+    if (chart.chart === 'boxplot') {
+      result.numbers = {};
+      groups.forEach((group) => {
+        result.numbers[group.key] = OutbreakDashboardModel.summarizeNumbers(groupNumbers[group.key] || []);
+      });
+    }
+    return result;
   }
 }

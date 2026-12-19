@@ -17,7 +17,13 @@
           {{sourceLabel | translate}}
           <span class="gd-od-card-dot">•</span>
         </ng-container>
-        {{(isCard ? 'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_' + (chart.card?.preset | uppercase) : 'LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (chart.scale | uppercase)) | translate}}
+        <ng-container *ngIf="isCross; else scaleName">
+          <mat-icon class="gd-od-card-cross-icon">join_inner</mat-icon>
+          {{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS' | translate}}
+        </ng-container>
+        <ng-template #scaleName>
+          {{(isCard ? 'LNG_PAGE_OUTBREAK_DASHBOARD_CARD_' + (chart.card?.preset | uppercase) : 'LNG_PAGE_OUTBREAK_DASHBOARD_SCALE_' + (chart.scale | uppercase)) | translate}}
+        </ng-template>
       </small>
     </div>
 
@@ -48,6 +54,10 @@
         <button mat-menu-item type="button" (click)="edit.emit()">
           <mat-icon>tune</mat-icon>
           <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_ACTION_EDIT_CHART' | translate}}</span>
+        </button>
+        <button *ngIf="!isCard" mat-menu-item type="button" (click)="edit.emit()">
+          <mat-icon>join_inner</mat-icon>
+          <span>{{(isCross ? 'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_CHANGE' : 'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_STEP') | translate}}</span>
         </button>
         <button mat-menu-item type="button" [matMenuTriggerFor]="sizeMenu">
           <mat-icon>open_in_full</mat-icon>
@@ -86,17 +96,17 @@
   <div *ngIf="statistics && !variableMissing && !isCard" class="gd-od-card-kpis">
     <div class="gd-od-card-kpi gd-od-card-kpi-main">
       <strong>{{displayAnswered}}</strong>
-      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_ANSWERED' | translate}}</span>
+      <span>{{(isCross ? 'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_KPI_BOTH' : 'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_ANSWERED') | translate}}</span>
     </div>
     <div class="gd-od-card-kpi">
-      <strong>{{statistics.missing}}</strong>
-      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_MISSING' | translate}}</span>
+      <strong>{{statistics.total - countedRecords}}</strong>
+      <span>{{(isCross ? 'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_KPI_WITHOUT' : 'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_MISSING') | translate}}</span>
     </div>
     <div class="gd-od-card-kpi">
-      <strong>{{statistics.total ? formatPercent((statistics.answered * 100) / statistics.total) : '—'}}</strong>
+      <strong>{{statistics.total ? formatPercent((countedRecords * 100) / statistics.total) : '—'}}</strong>
       <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_COVERAGE' | translate}}</span>
     </div>
-    <ng-container *ngIf="series?.numbers as numbers">
+    <ng-container *ngIf="!isCross && series?.numbers as numbers">
       <div class="gd-od-card-kpi">
         <strong>{{formatNumber(numbers.mean)}}</strong>
         <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_KPI_MEAN' | translate}}</span>
@@ -133,7 +143,7 @@
     <!-- Question removed from the questionnaire -->
     <div *ngIf="!loading && !failed && variableMissing" class="gd-od-card-state gd-od-card-state-warning">
       <mat-icon>help_outline</mat-icon>
-      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_VARIABLE_MISSING' | translate: {variable: chart.variable} }}</span>
+      <span>{{'LNG_PAGE_OUTBREAK_DASHBOARD_VARIABLE_MISSING' | translate: {variable: missingVariableName} }}</span>
     </div>
 
     <!-- Card -->
@@ -152,6 +162,7 @@
 
     <!-- Chart -->
     <div
+      [class.gd-od-card-chart-cross]="isCross"
       [hidden]="isCard || loading || failed || variableMissing || !hasData || showTable"
       class="gd-od-card-chart"
       [style.min-height.px]="hasData ? chartHeight : 0">
@@ -174,8 +185,36 @@
       </ul>
     </div>
 
+    <!-- Table of a crossing: rows x columns, with the totals & the percent of each row -->
+    <div *ngIf="showTable && isCross && crossTable && !loading" class="gd-od-card-table">
+      <table class="gd-od-card-table-cross">
+        <thead>
+          <tr>
+            <th>{{crossTitles.rows}} <span class="gd-od-card-table-by">/ {{crossTitles.columns}}</span></th>
+            <th *ngFor="let group of crossSeries.groups" class="gd-od-number">{{group.label}}</th>
+            <th class="gd-od-number">{{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_TOTAL' | translate}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of crossTable.rows">
+            <td>{{row.label}}</td>
+            <td *ngFor="let cell of row.cells" class="gd-od-number">
+              {{cell.count}}
+              <small>{{cell.percent}}</small>
+            </td>
+            <td class="gd-od-number"><strong>{{row.total}}</strong></td>
+          </tr>
+          <tr class="gd-od-card-table-total">
+            <td>{{'LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_TOTAL' | translate}}</td>
+            <td *ngFor="let total of crossTable.totals" class="gd-od-number">{{total}}</td>
+            <td class="gd-od-number">{{crossTable.total}}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <!-- Table -->
-    <div *ngIf="showTable && series && !loading" class="gd-od-card-table">
+    <div *ngIf="showTable && !isCross && series && !loading" class="gd-od-card-table">
       <table>
         <thead>
           <tr>
@@ -204,9 +243,12 @@
   </div>
 
   <!-- Notes -->
-  <div *ngIf="statistics && !variableMissing && !isCard && (statistics.multiple || chart.scale === 'text' || variable?.parent || (isBoxplot && hasData))" class="gd-od-card-note">
+  <div *ngIf="statistics && !variableMissing && !isCard && (isCross || statistics.multiple || chart.scale === 'text' || variable?.parent || (isBoxplot && hasData))" class="gd-od-card-note">
     <mat-icon>info</mat-icon>
     <div>
+      <span *ngIf="isCross">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_CROSS' | translate}} </span>
+      <span *ngIf="isCross && chart.crossMode === 'percent' && !isBoxplot && chart.chart !== 'line'">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_CROSS_PERCENT' | translate}} </span>
+      <span *ngIf="isCross && !statistics.multiple && statistics.cross?.multiple">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_MULTIPLE' | translate}} </span>
       <span *ngIf="isBoxplot && hasData">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_BOXPLOT' | translate}} </span>
       <span *ngIf="variable?.parent">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_CONDITIONAL' | translate}} </span>
       <span *ngIf="statistics.multiple">{{'LNG_PAGE_OUTBREAK_DASHBOARD_NOTE_MULTIPLE' | translate}}</span>

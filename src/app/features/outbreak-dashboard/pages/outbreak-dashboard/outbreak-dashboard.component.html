@@ -213,6 +213,7 @@
           *ngFor="let chart of charts; let index = index; let first = first; let last = last; trackBy: trackChart"
           [chart]="chart"
           [variable]="variableOf(chart)"
+          [crossVariable]="crossVariableOf(chart)"
           [sourceLabel]="sourceOf(chart)?.label || chart.source"
           [statistics]="stateOf(chart).statistics"
           [loading]="stateOf(chart).loading"

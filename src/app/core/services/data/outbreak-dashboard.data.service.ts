@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   IOutbreakDashboard,
   IOutbreakDashboardChart,
+  IOutbreakDashboardCross,
   IOutbreakDashboardFilters,
   IOutbreakDashboardStatistics,
   IOutbreakDashboardVariables,
@@ -64,7 +65,8 @@ export class OutbreakDashboardDataService {
     source: string,
     variable: string,
     scale: OutbreakDashboardScale,
-    filters: IOutbreakDashboardFilters
+    filters: IOutbreakDashboardFilters,
+    cross?: IOutbreakDashboardCross
   ): Observable<IOutbreakDashboardStatistics> {
     // GET: it only reads, so it works for every outbreak the user can see (not only the active one)
     const params: {
@@ -84,6 +86,14 @@ export class OutbreakDashboardDataService {
         result[key] = filters[key];
         return result;
       }, {}));
+    }
+    // crossing with a 2nd variable
+    if (cross) {
+      params.cross = JSON.stringify({
+        source: cross.source,
+        variable: cross.variable,
+        scale: cross.scale
+      });
     }
     return this.http.get(`outbreaks/${outbreakId}/questionnaire-dashboard/statistics`, {
       params

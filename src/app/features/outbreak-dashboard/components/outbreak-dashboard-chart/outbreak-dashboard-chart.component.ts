@@ -10,12 +10,13 @@ import {
   SimpleChanges
 } from '@angular/core';
 import { v4 as uuid } from 'uuid';
-import { areaSpline, bar, bb, donut } from 'billboard.js';
+import { areaSpline, bar, bb, donut, spline } from 'billboard.js';
 import { Chart } from 'billboard.js/types/chart';
 import * as d3 from 'd3';
 import {
   IOutbreakDashboardCategory,
   IOutbreakDashboardChart,
+  IOutbreakDashboardCrossSeries,
   IOutbreakDashboardSeries,
   IOutbreakDashboardStatistics,
   IOutbreakDashboardVariable,
@@ -41,6 +42,8 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
   // chart
   @Input() chart: IOutbreakDashboardChart;
   @Input() variable: IOutbreakDashboardVariable;
+  // 2nd variable (crossing)
+  @Input() crossVariable: IOutbreakDashboardVariable;
   @Input() sourceLabel: string;
   @Input() statistics: IOutbreakDashboardStatistics;
   @Input() loading: boolean = false;
@@ -62,6 +65,20 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
   readonly chartId: string = `odchart${uuid()}`;
   readonly scaleIcons = OutbreakDashboardModel.SCALE_ICONS;
   series: IOutbreakDashboardSeries;
+  // crossing: data & table (rows: categories of the axis, columns: categories of the colors)
+  crossSeries: IOutbreakDashboardCrossSeries;
+  crossTable: {
+    rows: {
+      label: string,
+      total: number,
+      cells: {
+        count: number,
+        percent: string
+      }[]
+    }[],
+    totals: number[],
+    total: number
+  };
   showTable: boolean = false;
   title: string = '';
 
@@ -89,12 +106,13 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
    * Changes
    */
   ngOnChanges(changes: SimpleChanges): void {
-    // title
+    // title (crossing: "1st variable × 2nd variable")
+    const variableTitle: string = this.variable ? this.i18nService.instant(this.variable.text) : this.chart?.variable;
     this.title = this.chart?.title ||
-      (this.variable ? this.i18nService.instant(this.variable.text) : this.chart?.variable);
+      (this.isCross ? `${variableTitle} × ${this.crossVariableTitle}` : variableTitle);
 
     // data
-    if (changes.statistics || changes.chart || changes.variable) {
+    if (changes.statistics || changes.chart || changes.variable || changes.crossVariable) {
       this.buildSeries();
       this.scheduleRender();
     }
@@ -130,6 +148,44 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
   }
 
   /**
+   * Chart of 2 variables crossed
+   */
+  get isCross(): boolean {
+    return !!this.chart?.cross && !this.isCard;
+  }
+
+  /**
+   * Name of the 2nd variable
+   */
+  get crossVariableTitle(): string {
+    return this.crossVariable ? this.i18nService.instant(this.crossVariable.text) : this.chart?.cross?.variable;
+  }
+
+  /**
+   * Names of the variables of the table of a crossing (rows, columns)
+   */
+  get crossTitles(): {
+    rows: string,
+    columns: string
+  } {
+    const variableTitle: string = this.variable ? this.i18nService.instant(this.variable.text) : this.chart?.variable;
+    return this.crossSeries?.swapped ? {
+      rows: this.crossVariableTitle,
+      columns: variableTitle
+    } : {
+      rows: variableTitle,
+      columns: this.crossVariableTitle
+    };
+  }
+
+  /**
+   * Records counted in the chart (crossing: the ones with both answers)
+   */
+  get countedRecords(): number {
+    return this.isCross ? (this.statistics?.cross?.answered || 0) : (this.statistics?.answered || 0);
+  }
+
+  /**
    * Widths that can be chosen (cards: small / half / full; charts: third / half / full)
    */
   get sizeOptions(): OutbreakDashboardChartSize[] {
@@ -147,6 +203,9 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
    * There is something to draw
    */
   get hasData(): boolean {
+    if (this.isCross) {
+      return !!this.crossSeries?.groups.some((group) => group.count > 0);
+    }
     return !!this.series?.categories?.some((category) => category.count > 0);
   }
 
@@ -154,13 +213,37 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
    * The question is no longer in the questionnaire
    */
   get variableMissing(): boolean {
-    return !!this.statistics?.variableNotFound || (!this.loading && !this.variable && !!this.statistics);
+    return !!this.statistics?.variableNotFound ||
+      !!this.statistics?.cross?.variableNotFound ||
+      (!this.loading && !!this.statistics && (!this.variable || (this.isCross && !this.crossVariable)));
+  }
+
+  /**
+   * Name of the variable that is no longer in the questionnaire
+   */
+  get missingVariableName(): string {
+    const crossMissing: boolean = this.isCross &&
+      !this.statistics?.variableNotFound &&
+      !!this.variable &&
+      (!!this.statistics?.cross?.variableNotFound || !this.crossVariable);
+    return crossMissing ? this.chart.cross.variable : this.chart?.variable;
   }
 
   /**
    * Height of the chart
    */
   get chartHeight(): number {
+    // crossing: a box per answer / room for the legend
+    if (this.isCross) {
+      const groups: number = this.crossSeries?.groups.length || 0;
+      if (this.isBoxplot) {
+        return Math.max(200, groups * 46 + 70);
+      }
+      if (this.isHorizontal) {
+        return Math.max(260, Math.min(760, (this.crossSeries?.axis.length || 0) * 32 + 90));
+      }
+      return 330;
+    }
     if (this.isBoxplot) {
       return 230;
     }
@@ -247,10 +330,13 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
     if (this.chart.orientation) {
       return this.chart.orientation === 'horizontal';
     }
-    if (['nominal', 'ordinal', 'text'].indexOf(this.chart.scale) < 0) {
+
+    // crossing: the categories of the axis
+    const axisScale: string = this.crossSeries?.swapped ? this.chart.cross.scale : this.chart.scale;
+    if (['nominal', 'ordinal', 'text'].indexOf(axisScale) < 0) {
       return false;
     }
-    const categories: IOutbreakDashboardCategory[] = this.series.categories;
+    const categories: IOutbreakDashboardCategory[] = this.isCross ? (this.crossSeries?.axis || []) : this.series.categories;
     const longest: number = categories.reduce((max, category) => Math.max(max, (category.label || '').length), 0);
     return categories.length > 6 || longest > 14;
   }
@@ -292,6 +378,36 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
       return [];
     }
     const escape = (value: string | number) => this.csvEscape(value);
+
+    // crossing: the table of the counts, then the percents of each row
+    if (this.isCross) {
+      if (!this.crossTable) {
+        return [];
+      }
+      const totalText: string = this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_TOTAL');
+      const header: string = [
+        `${this.crossTitles.rows} / ${this.crossTitles.columns}`,
+        ...this.crossSeries.groups.map((group) => group.label),
+        totalText
+      ].map(escape).join(';');
+      const crossLines: string[] = [header];
+      this.crossTable.rows.forEach((row) => {
+        crossLines.push([row.label, ...row.cells.map((cell) => cell.count), row.total].map(escape).join(';'));
+      });
+      crossLines.push([totalText, ...this.crossTable.totals, this.crossTable.total].map(escape).join(';'));
+      crossLines.push('');
+      crossLines.push(escape(this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_ROW_PERCENT')));
+      crossLines.push(header);
+      this.crossTable.rows.forEach((row) => {
+        crossLines.push([
+          row.label,
+          ...row.cells.map((cell) => OutbreakDashboardModel.formatNumber(row.total ? (cell.count * 100) / row.total : 0, 2)),
+          100
+        ].map(escape).join(';'));
+      });
+      return crossLines;
+    }
+
     const lines: string[] = [
       [
         this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_TABLE_ANSWER'),
@@ -404,27 +520,75 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
    * Data of the chart
    */
   private buildSeries(): void {
+    this.crossSeries = null;
+    this.crossTable = null;
     if (!this.statistics || this.statistics.variableNotFound || !this.chart) {
       this.series = null;
       return;
     }
 
+    const translate = (token: string) => token ? this.i18nService.instant(token) : '';
+    const texts = {
+      upTo: this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BIN_UP_TO'),
+      between: this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BIN_BETWEEN'),
+      orMore: this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BIN_OR_MORE'),
+      others: this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_TEXT_OTHERS'),
+      othersGroup: this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_CROSS_OTHERS'),
+      dateFormat: LocalizationHelper.getDateDisplayFormat()
+    };
     this.series = OutbreakDashboardModel.buildSeries(
       this.chart,
       this.variable,
       this.statistics,
-      (token) => token ? this.i18nService.instant(token) : '',
-      {
-        upTo: this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BIN_UP_TO'),
-        between: this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BIN_BETWEEN'),
-        orMore: this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BIN_OR_MORE'),
-        others: this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_TEXT_OTHERS'),
-        dateFormat: LocalizationHelper.getDateDisplayFormat()
-      }
+      translate,
+      texts
     );
 
+    // crossing
+    if (this.isCross) {
+      this.crossSeries = OutbreakDashboardModel.buildCrossSeries(
+        this.chart,
+        this.variable,
+        this.crossVariable,
+        this.statistics,
+        translate,
+        texts
+      );
+      this.buildCrossTable();
+    }
+
     // count up the number of answers
-    this.countUp(this.statistics.answered || 0);
+    this.countUp(this.countedRecords);
+  }
+
+  /**
+   * Table of a crossing (rows without answers are left out)
+   */
+  private buildCrossTable(): void {
+    const cross: IOutbreakDashboardCrossSeries = this.crossSeries;
+    if (!cross) {
+      return;
+    }
+    const rows = cross.axis
+      .map((category) => {
+        const counts: number[] = cross.groups.map((group) => cross.counts[category.key]?.[group.key] || 0);
+        const total: number = counts.reduce((sum, count) => sum + count, 0);
+        return {
+          label: category.label,
+          total,
+          cells: counts.map((count) => ({
+            count,
+            percent: this.formatPercent(total ? (count * 100) / total : 0)
+          }))
+        };
+      })
+      .filter((row) => row.total > 0);
+    const totals: number[] = cross.groups.map((_group, index) => rows.reduce((sum, row) => sum + row.cells[index].count, 0));
+    this.crossTable = {
+      rows,
+      totals,
+      total: totals.reduce((sum, count) => sum + count, 0)
+    };
   }
 
   /**
@@ -760,6 +924,294 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
   }
 
   /**
+   * Chart of a crossing: a color for each answer of the 2nd variable (stacked / side by side / 100% bars, or a line each)
+   */
+  private renderCross(): void {
+    const cross: IOutbreakDashboardCrossSeries = this.crossSeries;
+    const line: boolean = this.chart.chart === 'line';
+    const mode: string = line ? 'grouped' : (this.chart.crossMode || 'stacked');
+    const percentMode: boolean = mode === 'percent';
+    const horizontal: boolean = this.isHorizontal;
+    const groups: IOutbreakDashboardCategory[] = cross.groups;
+    const axis: IOutbreakDashboardCategory[] = cross.axis;
+    const countOf = (axisIndex: number, groupIndex: number): number => cross.counts[axis[axisIndex].key]?.[groups[groupIndex].key] || 0;
+    const totals: number[] = axis.map((_category, axisIndex) => groups.reduce((sum, _group, groupIndex) => sum + countOf(axisIndex, groupIndex), 0));
+    const percentOf = (axisIndex: number, groupIndex: number): number => totals[axisIndex] ? (countOf(axisIndex, groupIndex) * 100) / totals[axisIndex] : 0;
+
+    // a series per answer of the 2nd variable (ids: the labels can repeat)
+    const ids: string[] = groups.map((_group, index) => `g${index}`);
+    const names: {
+      [id: string]: string
+    } = {};
+    const colors: {
+      [id: string]: string
+    } = {};
+    groups.forEach((group, index) => {
+      names[ids[index]] = group.label;
+      colors[ids[index]] = this.crossColorOf(index, groups.length);
+    });
+    const columns: any[] = ids.map((id, groupIndex) => [
+      id,
+      ...axis.map((_category, axisIndex) => percentMode ? percentOf(axisIndex, groupIndex) : countOf(axisIndex, groupIndex))
+    ]);
+
+    // highest bar / point (stacked: the sum)
+    const highest: number = percentMode ? 100 : Math.max(1, ...(mode === 'stacked' ?
+      totals :
+      columns.map((column) => Math.max(...column.slice(1)))));
+
+    this._chart = bb.generate({
+      bindto: this.newHolder(),
+      size: {
+        height: this.chartHeight
+      },
+      // horizontal bars: room for the last label of the axis (e.g. 100%)
+      padding: horizontal ? {
+        right: 24
+      } : undefined,
+      data: {
+        x: 'x',
+        columns: [
+          ['x', ...axis.map((category) => category.label)],
+          ...columns.map((column) => [column[0], ...column.slice(1).map(() => 0)])
+        ],
+        type: line ? spline() : bar(),
+        names,
+        colors,
+        groups: !line && mode !== 'grouped' ? [ids] : undefined,
+        order: null
+      },
+      bar: {
+        width: {
+          ratio: mode === 'grouped' ? 0.8 : (this.chart.chart === 'histogram' ? 0.95 : 0.65)
+        }
+        // no rounded corners: short bars side by side would look like pills
+      } as any,
+      point: {
+        r: axis.length > 40 ? 0 : 3,
+        focus: {
+          expand: {
+            r: 5
+          }
+        }
+      },
+      axis: {
+        rotated: horizontal,
+        x: {
+          type: 'category',
+          tick: {
+            multiline: !horizontal,
+            culling: horizontal ? false : {
+              max: line ? 10 : 14
+            },
+            width: horizontal ? 170 : undefined
+          } as any
+        },
+        y: {
+          min: 0,
+          max: percentMode ? 100 : highest * 1.08,
+          padding: {
+            bottom: 0,
+            top: 0
+          },
+          tick: {
+            format: (value: number) => percentMode ?
+              `${Math.round(value)}%` :
+              (Number.isInteger(value) ? `${value}` : '')
+          }
+        }
+      },
+      grid: {
+        y: {
+          show: true
+        }
+      },
+      legend: {
+        show: true,
+        position: 'bottom'
+      },
+      tooltip: {
+        // count & percent of the bar (point)
+        format: {
+          value: (_value: number, _ratio: number, id: string, index: number) => {
+            const groupIndex: number = ids.indexOf(id);
+            return groupIndex < 0 ? '' : `${countOf(index, groupIndex)} (${this.formatPercent(percentOf(index, groupIndex))})`;
+          }
+        }
+      },
+      transition: {
+        duration: OutbreakDashboardChartComponent.ANIMATION_DURATION
+      }
+    });
+    this.loadLater(columns);
+  }
+
+  /**
+   * Boxplots of a crossing: the numbers of the 1st variable for each answer of the 2nd one (a row each, the same scale)
+   */
+  private renderCrossBoxplot(): void {
+    const cross: IOutbreakDashboardCrossSeries = this.crossSeries;
+    const rows = cross.groups
+      .map((group, index) => ({
+        label: group.label,
+        color: this.crossColorOf(index, cross.groups.length),
+        numbers: cross.numbers?.[group.key]
+      }))
+      .filter((row) => !!row.numbers);
+    if (!rows.length) {
+      return;
+    }
+
+    // size & scales
+    const holder: HTMLElement = this.newHolder();
+    const width: number = Math.max(document.getElementById(this.chartId).clientWidth || 600, 280);
+    const height: number = this.chartHeight;
+    const longest: number = rows.reduce((max, row) => Math.max(max, row.label.length), 0);
+    const margin = {
+      top: 16,
+      right: 24,
+      bottom: 34,
+      left: Math.min(170, Math.max(70, longest * 6.6 + 16))
+    };
+    const duration: number = OutbreakDashboardChartComponent.ANIMATION_DURATION;
+    const format = (value: number): string => OutbreakDashboardModel.formatNumber(value, 2);
+    let low: number = Math.min(...rows.map((row) => row.numbers.min));
+    let high: number = Math.max(...rows.map((row) => row.numbers.max));
+    if (low === high) {
+      low -= 1;
+      high += 1;
+    }
+    const x = d3.scaleLinear()
+      .domain([low, high])
+      .nice()
+      .range([margin.left, width - margin.right]);
+    const y = d3.scaleBand()
+      .domain(rows.map((_row, index) => String(index)))
+      .range([margin.top, height - margin.bottom])
+      .padding(0.32);
+    const boxHeight: number = Math.min(30, y.bandwidth());
+
+    const svg = d3.select(holder)
+      .append('svg')
+      .attr('class', 'gd-od-boxplot')
+      .attr('viewBox', `0 0 ${width} ${height}`)
+      .attr('width', '100%')
+      .attr('height', height)
+      .attr('preserveAspectRatio', 'xMidYMid meet');
+
+    // axis & grid
+    const ticks: number = Math.max(2, Math.floor((width - margin.left - margin.right) / 90));
+    svg.append('g')
+      .attr('class', 'gd-od-boxplot-grid')
+      .attr('transform', `translate(0, ${height - margin.bottom})`)
+      .call(
+        d3.axisBottom(x)
+          .ticks(ticks)
+          .tickSize(-(height - margin.top - margin.bottom))
+          .tickFormat((value) => format(Number(value)))
+      );
+    svg.select('.gd-od-boxplot-grid .domain').remove();
+    svg.selectAll('.gd-od-boxplot-grid line')
+      .attr('stroke', '#DCE5E6')
+      .attr('stroke-dasharray', '3 4');
+    svg.selectAll('.gd-od-boxplot-grid text')
+      .attr('fill', '#557079')
+      .attr('font-size', 11);
+
+    const median = this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BOXPLOT_MEDIAN');
+    const mean = this.i18nService.instant('LNG_PAGE_OUTBREAK_DASHBOARD_BOXPLOT_MEAN');
+    rows.forEach((row, index) => {
+      const numbers = row.numbers;
+      const center: number = y(String(index)) + y.bandwidth() / 2;
+      const group = svg.append('g')
+        .attr('stroke', row.color)
+        .attr('stroke-width', 2);
+      group.append('title').text(`${row.label} · n = ${numbers.n}\n${median} ${format(numbers.median)} · ${mean} ${format(numbers.mean)}\nQ1 ${format(numbers.q1)} · Q3 ${format(numbers.q3)}\n${format(numbers.min)} – ${format(numbers.max)}`);
+
+      // name of the answer
+      svg.append('text')
+        .attr('x', margin.left - 10)
+        .attr('y', center)
+        .attr('dy', '0.35em')
+        .attr('text-anchor', 'end')
+        .attr('font-size', 11.5)
+        .attr('fill', '#354C55')
+        .text(row.label.length > 26 ? `${row.label.substring(0, 25)}…` : row.label)
+        .append('title')
+        .text(row.label);
+
+      // whiskers, box (Q1 => Q3), median & mean (they grow from the median)
+      [[numbers.whiskerLow, numbers.q1], [numbers.q3, numbers.whiskerHigh]].forEach(([start, end]) => {
+        group.append('line')
+          .attr('x1', x(numbers.median))
+          .attr('x2', x(numbers.median))
+          .attr('y1', center)
+          .attr('y2', center)
+          .transition()
+          .duration(duration)
+          .attr('x1', x(start))
+          .attr('x2', x(end));
+      });
+      [numbers.whiskerLow, numbers.whiskerHigh].forEach((value) => {
+        group.append('line')
+          .attr('x1', x(value))
+          .attr('x2', x(value))
+          .attr('y1', center - boxHeight / 4)
+          .attr('y2', center + boxHeight / 4);
+      });
+      group.append('rect')
+        .attr('x', x(numbers.median))
+        .attr('width', 0)
+        .attr('y', center - boxHeight / 2)
+        .attr('height', boxHeight)
+        .attr('rx', 5)
+        .attr('fill', this.withAlpha(row.color, 0.18))
+        .transition()
+        .duration(duration)
+        .attr('x', x(numbers.q1))
+        .attr('width', Math.max(x(numbers.q3) - x(numbers.q1), 1));
+      group.append('line')
+        .attr('x1', x(numbers.median))
+        .attr('x2', x(numbers.median))
+        .attr('y1', center - boxHeight / 2)
+        .attr('y2', center + boxHeight / 2)
+        .attr('stroke-width', 3.5);
+      const diamond: number = 5.5;
+      group.append('path')
+        .attr('d', `M0,${-diamond} L${diamond},0 L0,${diamond} L${-diamond},0 Z`)
+        .attr('transform', `translate(${x(numbers.mean)}, ${center})`)
+        .attr('fill', '#ffffff')
+        .style('opacity', 0)
+        .transition()
+        .delay(duration * 0.5)
+        .duration(duration * 0.5)
+        .style('opacity', 1);
+
+      // values beyond the whiskers
+      numbers.outliers.forEach((item) => {
+        group.append('circle')
+          .attr('cx', x(item.value))
+          .attr('cy', center)
+          .attr('r', 3 + Math.min(3, Math.log2(item.count)))
+          .attr('fill', this.withAlpha(row.color, 0.35))
+          .attr('stroke-width', 1.2);
+      });
+    });
+  }
+
+  /**
+   * Color of an answer of the 2nd variable (crossing): ordered answers & ranges from light to strong, else a color each
+   */
+  private crossColorOf(index: number, total: number): string {
+    const palette: string[] = OutbreakDashboardModel.PALETTE;
+    const scale: string = this.crossSeries?.swapped ? this.chart.scale : this.chart.cross?.scale;
+    if (['ordinal', 'discrete', 'continuous'].indexOf(scale) > -1 && total > 1) {
+      return this.withAlpha(palette[0], 0.3 + (0.7 * index) / (total - 1));
+    }
+    return palette[index % palette.length];
+  }
+
+  /**
    * Color of a category
    */
   private colorOf(index: number, total: number): string {
@@ -800,6 +1252,16 @@ export class OutbreakDashboardChartComponent implements OnChanges, OnDestroy {
     const categories: IOutbreakDashboardCategory[] = this.series.categories;
     const total: number = categories.length;
     const percentOf = (index: number): string => this.formatPercent(categories[index]?.percent || 0);
+
+    // crossing of 2 variables
+    if (this.isCross) {
+      if (this.isBoxplot) {
+        this.renderCrossBoxplot();
+      } else {
+        this.renderCross();
+      }
+      return;
+    }
 
     // boxplot
     if (this.isBoxplot) {
