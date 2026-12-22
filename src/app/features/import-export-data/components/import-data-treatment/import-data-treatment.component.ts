@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, Output } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
 import { throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import {
@@ -49,7 +49,7 @@ interface ITemplateOption {
   styleUrls: ['./import-data-treatment.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ImportDataTreatmentComponent implements OnDestroy {
+export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
   // template options that aren't saved
   static readonly TEMPLATE_BLANK_ID: string = 'blank';
 
@@ -126,6 +126,9 @@ export class ImportDataTreatmentComponent implements OnDestroy {
   };
   templateChanged: boolean = false;
 
+  // dictionaries kept in the database ( used when the template dictionary wasn't loaded by the user )
+  systemDictionaries: IImportTreatmentDictionary[] = [];
+
   // result
   processing: boolean = false;
   result: IImportTreatmentResult;
@@ -148,6 +151,48 @@ export class ImportDataTreatmentComponent implements OnDestroy {
     private i18nService: I18nService,
     private changeDetectorRef: ChangeDetectorRef
   ) {}
+
+  /**
+   * Load system dictionaries
+   */
+  ngOnInit(): void {
+    this.importTreatmentTemplateDataService
+      .getSystemDictionaries()
+      .subscribe((dictionaries) => {
+        if (this._destroyed) {
+          return;
+        }
+        this.systemDictionaries = dictionaries || [];
+        this.scheduleProcess();
+      });
+  }
+
+  /**
+   * Dictionaries used by the treatments
+   * - a dictionary loaded by the user in the template wins, otherwise the system dictionary with the same id is used
+   */
+  get dictionaries(): IImportTreatmentDictionary[] {
+    const result: IImportTreatmentDictionary[] = this.template.dictionaries.map((dictionary) => {
+      if (dictionary.rows?.length) {
+        return dictionary;
+      }
+      return this.systemDictionaries.find((item) => item.id === dictionary.id) || dictionary;
+    });
+    this.systemDictionaries.forEach((dictionary) => {
+      if (!result.some((item) => item.id === dictionary.id)) {
+        result.push(dictionary);
+      }
+    });
+    return result;
+  }
+
+  /**
+   * Lookup rule uses a system dictionary ?
+   */
+  isSystemDictionary(rule: IImportTreatmentRule): boolean {
+    const dictionary: IImportTreatmentDictionary = this.ruleDictionary(rule);
+    return !!dictionary && this.systemDictionaries.includes(dictionary);
+  }
 
   /**
    * Release resources
@@ -314,7 +359,7 @@ export class ImportDataTreatmentComponent implements OnDestroy {
    * Dictionary of a lookup rule
    */
   ruleDictionary(rule: IImportTreatmentRule): IImportTreatmentDictionary {
-    return this.template.dictionaries.find((dictionary) => dictionary.id === rule.dictionaryId);
+    return this.dictionaries.find((dictionary) => dictionary.id === rule.dictionaryId);
   }
 
   /**
@@ -415,7 +460,7 @@ export class ImportDataTreatmentComponent implements OnDestroy {
       this.result = ImportDataTreatmentEngine.apply(
         this.data,
         this.enabled ? this.template.rules : [],
-        this.template.dictionaries
+        this.dictionaries
       );
       this.processing = false;
       this.detectChanges();
@@ -439,7 +484,7 @@ export class ImportDataTreatmentComponent implements OnDestroy {
     const result: IImportTreatmentResult = ImportDataTreatmentEngine.apply(
       this.data,
       this.enabled ? this.template.rules : [],
-      this.template.dictionaries
+      this.dictionaries
     );
 
     // create csv

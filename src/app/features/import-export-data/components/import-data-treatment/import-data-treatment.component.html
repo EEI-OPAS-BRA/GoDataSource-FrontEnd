@@ -250,7 +250,9 @@
                       class="gd-import-treatment-pill"
                       [class.gd-import-treatment-pill-warn]="!ruleDictionary(rule)?.rows.length">
                       {{ruleDictionary(rule)?.rows.length ?
-                        ('LNG_IMPORT_TREATMENT_DICTIONARY_ROWS' | translate:{ rows: ruleDictionary(rule).rows.length }) :
+                        (isSystemDictionary(rule) ?
+                          ('LNG_IMPORT_TREATMENT_DICTIONARY_SYSTEM_ROWS' | translate:{ rows: ruleDictionary(rule).rows.length }) :
+                          ('LNG_IMPORT_TREATMENT_DICTIONARY_ROWS' | translate:{ rows: ruleDictionary(rule).rows.length })) :
                         ('LNG_IMPORT_TREATMENT_DICTIONARY_NOT_LOADED' | translate)}}
                     </span>
                     <button

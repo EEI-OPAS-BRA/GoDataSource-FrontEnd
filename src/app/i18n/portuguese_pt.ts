@@ -93,6 +93,7 @@ export const PortuguesePtLang = {
     'LNG_IMPORT_TREATMENT_BUTTON_REMOVE_RULE': 'Remover tratamento',
     'LNG_IMPORT_TREATMENT_BUTTON_LOAD_DICTIONARY': 'Carregar dicionário',
     'LNG_IMPORT_TREATMENT_DICTIONARY_ROWS': '{{rows}} linhas no dicionário',
+    'LNG_IMPORT_TREATMENT_DICTIONARY_SYSTEM_ROWS': 'Base do sistema: {{rows}} linhas',
     'LNG_IMPORT_TREATMENT_DICTIONARY_NOT_LOADED': 'Dicionário não carregado',
     'LNG_IMPORT_TREATMENT_DICTIONARY_LOADED': 'Dicionário {{name}} carregado ( {{rows}} linhas )',
     'LNG_IMPORT_TREATMENT_COLUMN_ACTIVE': 'Ativo',
