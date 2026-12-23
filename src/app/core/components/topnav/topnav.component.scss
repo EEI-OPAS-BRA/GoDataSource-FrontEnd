@@ -283,6 +283,13 @@ $gd-team-notification-severity-red: #C62828;
     font-weight: 600;
   }
 
+  .gd-team-notification-card-record-deleted {
+    color: var(--gd-danger, #c62828);
+    font-size: 1.2rem;
+    font-style: italic;
+    margin: 0.4rem 0 0 2rem;
+  }
+
   .gd-team-notification-card-open-record {
     @include border-radius(2rem);
     font-size: 1.1rem;

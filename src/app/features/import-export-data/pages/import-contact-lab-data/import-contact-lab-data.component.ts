@@ -33,7 +33,8 @@ export class ImportContactLabDataComponent implements OnInit, OnDestroy {
     ImportDataExtension.XLSX,
     ImportDataExtension.ODS,
     ImportDataExtension.JSON,
-    ImportDataExtension.ZIP
+    ImportDataExtension.ZIP,
+    ImportDataExtension.DBF
   ];
 
   outbreakSubscriber: Subscription;
