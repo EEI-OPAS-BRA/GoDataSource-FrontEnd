@@ -129,6 +129,41 @@
       padding: 0.6rem 0.9rem;
       white-space: pre-wrap;
       word-break: break-word;
+
+      // image sent together with the message
+      &.gd-whatsapp-chat-conversation-bubble-image {
+        padding: 0.3rem;
+        position: relative;
+
+        img {
+          border-radius: 0.6rem;
+          display: block;
+          max-height: 18rem;
+          max-width: 100%;
+        }
+
+        .gd-whatsapp-chat-conversation-bubble-image-actions {
+          background: rgba(255, 255, 255, 0.85);
+          border-radius: 0.6rem;
+          display: flex;
+          position: absolute;
+          right: 0.6rem;
+          top: 0.6rem;
+
+          .mat-icon-button {
+            height: 3rem;
+            line-height: 3rem;
+            width: 3rem;
+
+            .mat-icon {
+              font-size: 1.8rem;
+              height: 1.8rem;
+              line-height: 1.8rem;
+              width: 1.8rem;
+            }
+          }
+        }
+      }
     }
   }
 
@@ -168,6 +203,11 @@
     flex-shrink: 0;
     font-size: 1.1rem;
     padding: 0 1.2rem 0.8rem;
+
+    &.gd-whatsapp-chat-hint-image {
+      color: #1f7a4d;
+      font-weight: 500;
+    }
   }
 
   /* Minimized - header only */
