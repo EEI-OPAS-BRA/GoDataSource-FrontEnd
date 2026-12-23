@@ -31,6 +31,8 @@ import { IBasicCount } from '../../../models/basic-count.interface';
 import { LocalizationHelper } from '../../../helperClasses/localization-helper';
 
 export class FollowUpHelperModel {
+  static readonly DISCARDED_CASE_FOLLOW_UPS_FLAG: string = 'discardedCaseFollowUps';
+
   // data
   public readonly visibleMandatoryKey: string = 'follow-ups';
 
@@ -2330,6 +2332,41 @@ export class FollowUpHelperModel {
           return throwError(err);
         })
       );
+  }
+
+  /**
+   * Export dialog choice for the follow-ups of discarded cases (No / All / Yes)
+   */
+  discardedCaseFollowUpsExportInput(discardedCase: boolean | '' = false): IV2SideDialogConfigInputSingleDropdown {
+    return {
+      type: V2SideDialogConfigInputType.DROPDOWN_SINGLE,
+      placeholder: 'LNG_FOLLOW_UP_FIELD_LABEL_DISCARDED_CASE',
+      tooltip: 'LNG_PAGE_LIST_FOLLOW_UPS_EXPORT_DISCARDED_CASE_DESCRIPTION',
+      name: FollowUpHelperModel.DISCARDED_CASE_FOLLOW_UPS_FLAG,
+      options: [
+        { label: 'LNG_COMMON_LABEL_NO', value: FollowUpModel.discardedCaseFollowUpsFlag(false) },
+        { label: 'LNG_COMMON_LABEL_ALL', value: FollowUpModel.discardedCaseFollowUpsFlag('') },
+        { label: 'LNG_COMMON_LABEL_YES', value: FollowUpModel.discardedCaseFollowUpsFlag(true) }
+      ],
+      value: FollowUpModel.discardedCaseFollowUpsFlag(discardedCase),
+      validators: {
+        required: () => true
+      }
+    };
+  }
+
+  /**
+   * Move the discarded case choice of an export dialog to filter.flags
+   */
+  discardedCaseFollowUpsExportPrefilter(
+    formData: { [key: string]: any },
+    qb: RequestQueryBuilder
+  ): void {
+    qb.flag(
+      FollowUpHelperModel.DISCARDED_CASE_FOLLOW_UPS_FLAG,
+      formData[FollowUpHelperModel.DISCARDED_CASE_FOLLOW_UPS_FLAG]
+    );
+    delete formData[FollowUpHelperModel.DISCARDED_CASE_FOLLOW_UPS_FLAG];
   }
 
   /**

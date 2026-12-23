@@ -23,7 +23,7 @@ import { V2ActionType } from '../../../../shared/components-v2/app-list-table-v2
 import { ExportDataExtension, ExportDataMethod } from '../../../../core/services/helper/models/dialog-v2.model';
 import { V2SideDialogConfigInputType } from '../../../../shared/components-v2/app-side-dialog-v2/models/side-dialog-config.model';
 import { ILabelValuePairModel } from '../../../../shared/forms-v2/core/label-value-pair.model';
-import { IV2FilterText, V2FilterTextType, V2FilterType } from '../../../../shared/components-v2/app-list-table-v2/models/filter.model';
+import { IV2FilterBoolean, IV2FilterText, V2FilterTextType, V2FilterType } from '../../../../shared/components-v2/app-list-table-v2/models/filter.model';
 import { AddressModel } from '../../../../core/models/address.model';
 import { UserModel } from '../../../../core/models/user.model';
 import {
@@ -67,6 +67,9 @@ export class ContactRangeFollowUpsListComponent
 
   // default table columns
   defaultTableColumns: IV2ColumnToVisibleMandatoryConf[];
+
+  // follow-ups of discarded cases (Yes / No / All)
+  private _discardedCaseFilter: boolean | '' = false;
 
   /**
    * Constructor
@@ -506,6 +509,23 @@ export class ContactRangeFollowUpsListComponent
           includeNoValue: true
         }
       }, {
+        field: 'discardedCase',
+        label: 'LNG_FOLLOW_UP_FIELD_LABEL_DISCARDED_CASE',
+        visibleMandatoryIf: () => true,
+        format: {
+          type: V2ColumnFormat.BOOLEAN,
+          value: (data) => data.discardedCase
+        },
+        filter: {
+          type: V2FilterType.BOOLEAN,
+          value: this._discardedCaseFilter,
+          defaultValue: this._discardedCaseFilter,
+          search: (column) => {
+            this._discardedCaseFilter = (column.filter as IV2FilterBoolean).value;
+            this.needsRefreshList();
+          }
+        }
+      }, {
         field: 'type',
         label: 'LNG_PAGE_LIST_RANGE_FOLLOW_UPS_FIELD_LABEL_PERSON_TYPE',
         visibleMandatoryIf: () => true,
@@ -628,7 +648,8 @@ export class ContactRangeFollowUpsListComponent
     this.infos = [
       'LNG_PAGE_LIST_RANGE_FOLLOW_UPS_NO_DATA_LABEL',
       'LNG_PAGE_LIST_RANGE_FOLLOW_UPS_CLICK_TO_VIEW_FOLLOW_UP_LABEL',
-      'LNG_PAGE_LIST_RANGE_FOLLOW_UPS_QUESTIONNAIRE_ALERT_LABEL'
+      'LNG_PAGE_LIST_RANGE_FOLLOW_UPS_QUESTIONNAIRE_ALERT_LABEL',
+      'LNG_PAGE_LIST_FOLLOW_UPS_DISCARDED_CASE_INFO_LABEL'
     ];
   }
 
@@ -1019,7 +1040,8 @@ export class ContactRangeFollowUpsListComponent
                   },
                   extraFormData: {
                     append: {
-                      personType: EntityType.CONTACT
+                      personType: EntityType.CONTACT,
+                      discardedCaseFollowUps: FollowUpModel.discardedCaseFollowUpsFlag(this._discardedCaseFilter)
                     }
                   },
                   inputs: {
@@ -1083,7 +1105,8 @@ export class ContactRangeFollowUpsListComponent
                   },
                   extraFormData: {
                     append: {
-                      personType: EntityType.CASE
+                      personType: EntityType.CASE,
+                      discardedCaseFollowUps: FollowUpModel.discardedCaseFollowUpsFlag(this._discardedCaseFilter)
                     }
                   },
                   inputs: {
@@ -1204,6 +1227,12 @@ export class ContactRangeFollowUpsListComponent
         RequestSortDirection.ASC
       );
 
+    // follow-ups of discarded cases, also used by count
+    this.queryBuilder.flag(
+      'discardedCaseFollowUps',
+      FollowUpModel.discardedCaseFollowUpsFlag(this._discardedCaseFilter)
+    );
+
     // retrieve list
     this.records$ = this.personAndRelatedHelperService.followUp.followUpsDataService
       .getRangeFollowUpsList(
@@ -1225,7 +1254,8 @@ export class ContactRangeFollowUpsListComponent
             person: ContactOfContactModel | ContactModel | CaseModel,
             followUps: {
               [date: string]: FollowUpModel[]
-            }
+            },
+            discardedCase: boolean
           }[] = (rangeData || []).map((data) => {
             // determine follow-up questionnaire alertness
             data.followUps = this.personAndRelatedHelperService.followUp.determineAlertness(
@@ -1285,7 +1315,8 @@ export class ContactRangeFollowUpsListComponent
             // finished
             return {
               person: data.person,
-              followUps: followUpGrouped
+              followUps: followUpGrouped,
+              discardedCase: data.discardedCase
             };
           });
 
@@ -1365,6 +1396,12 @@ export class ContactRangeFollowUpsListComponent
           // load saved filters
           this.loadCachedFilters();
 
+          // the cache is saved with a delay, so it may still hold the previous discarded case value
+          const discardedCaseColumn = this.defaultTableColumns.find((column) => column.field === 'discardedCase');
+          if (discardedCaseColumn?.filter) {
+            discardedCaseColumn.filter.value = this._discardedCaseFilter;
+          }
+
           // we need to focus back header filter input in which we were writing
           // - otherwise if we are a slow writer it will take focus before we finish writing in the header column of type text / date etc and you will press keyboard keys for nothing
           // #TODO
@@ -1387,6 +1424,10 @@ export class ContactRangeFollowUpsListComponent
     countQueryBuilder.paginator.clear();
     countQueryBuilder.sort.clear();
     countQueryBuilder.clearFields();
+    countQueryBuilder.flag(
+      'discardedCaseFollowUps',
+      FollowUpModel.discardedCaseFollowUpsFlag(this._discardedCaseFilter)
+    );
 
     // count
     this.personAndRelatedHelperService.followUp.followUpsDataService
