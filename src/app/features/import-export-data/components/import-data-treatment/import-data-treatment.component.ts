@@ -104,6 +104,19 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
     return this._step;
   }
 
+  // case ID mask of the selected outbreak ( only when importing cases ) - used by the case ID rule
+  private _caseIdMask: string;
+  @Input() set caseIdMask(value: string) {
+    if (this._caseIdMask === value) {
+      return;
+    }
+    this._caseIdMask = value;
+    this.scheduleProcess();
+  }
+  get caseIdMask(): string {
+    return this._caseIdMask;
+  }
+
   // user chose a template and wants to edit / review the treatments
   @Output() goToTreatments: EventEmitter<void> = new EventEmitter<void>();
 
@@ -338,6 +351,10 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
         return `${this.i18nService.instant(rule.filterMode === ImportTreatmentFilterMode.REMOVE ? 'LNG_IMPORT_TREATMENT_FILTER_MODE_REMOVE' : 'LNG_IMPORT_TREATMENT_FILTER_MODE_KEEP')}: ${rule.value || ''}`;
       case ImportTreatmentRuleType.CONCAT:
         return `${rule.source || ''} ( "${rule.value === undefined || rule.value === null ? ', ' : rule.value}" )`;
+      case ImportTreatmentRuleType.PHONE:
+        return rule.source || '';
+      case ImportTreatmentRuleType.CASE_ID:
+        return `${rule.source || ''} ( ${this.caseIdMask || this.i18nService.instant('LNG_IMPORT_TREATMENT_LABEL_NO_CASE_ID_MASK')} )`;
       case ImportTreatmentRuleType.CONDITIONAL:
         return `${rule.source || ''} → ${rule.value || ''}`;
       case ImportTreatmentRuleType.LOOKUP: {
@@ -460,7 +477,8 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
       this.result = ImportDataTreatmentEngine.apply(
         this.data,
         this.enabled ? this.template.rules : [],
-        this.dictionaries
+        this.dictionaries,
+        { caseIdMask: this.caseIdMask }
       );
       this.processing = false;
       this.detectChanges();
@@ -484,7 +502,8 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
     const result: IImportTreatmentResult = ImportDataTreatmentEngine.apply(
       this.data,
       this.enabled ? this.template.rules : [],
-      this.dictionaries
+      this.dictionaries,
+      { caseIdMask: this.caseIdMask }
     );
 
     // create csv
@@ -649,6 +668,8 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
     const listTypes: ImportTreatmentRuleType[] = [ImportTreatmentRuleType.TEXT, ImportTreatmentRuleType.DATES];
     const targetTypes: ImportTreatmentRuleType[] = [
       ImportTreatmentRuleType.CONCAT,
+      ImportTreatmentRuleType.PHONE,
+      ImportTreatmentRuleType.CASE_ID,
       ImportTreatmentRuleType.CONDITIONAL,
       ImportTreatmentRuleType.NOW,
       ImportTreatmentRuleType.FIXED,
@@ -720,8 +741,8 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
             type: V2SideDialogConfigInputType.TEXT,
             name: 'sourceList',
             placeholder: 'LNG_IMPORT_TREATMENT_FIELD_SOURCE_COLUMNS',
-            value: rule.type === ImportTreatmentRuleType.CONCAT ? rule.source : '',
-            visible: is(ImportTreatmentRuleType.CONCAT)
+            value: [ImportTreatmentRuleType.CONCAT, ImportTreatmentRuleType.PHONE, ImportTreatmentRuleType.CASE_ID].includes(rule.type) ? rule.source : '',
+            visible: is(ImportTreatmentRuleType.CONCAT, ImportTreatmentRuleType.PHONE, ImportTreatmentRuleType.CASE_ID)
           },
           {
             type: V2SideDialogConfigInputType.TEXT,
@@ -834,6 +855,14 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
             // keep spaces of the separator
             updated.value = (response.data.map.separator as IV2SideDialogConfigInputText).value ?? '';
             break;
+          case ImportTreatmentRuleType.PHONE:
+            updated.field = text('fieldTarget');
+            updated.source = text('sourceList');
+            break;
+          case ImportTreatmentRuleType.CASE_ID:
+            updated.field = text('fieldTarget');
+            updated.source = ImportDataTreatmentEngine.splitList(text('sourceList'))[0] || '';
+            break;
           case ImportTreatmentRuleType.CONDITIONAL:
             updated.field = text('fieldTarget');
             updated.source = text('sourceCondition');
@@ -860,6 +889,8 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
         const missingValue: boolean = (
           (type === ImportTreatmentRuleType.FILTER && !updated.value) ||
           (type === ImportTreatmentRuleType.CONCAT && !updated.source) ||
+          (type === ImportTreatmentRuleType.PHONE && !updated.source) ||
+          (type === ImportTreatmentRuleType.CASE_ID && !updated.source) ||
           (type === ImportTreatmentRuleType.CONDITIONAL && (!updated.source || !updated.value)) ||
           (type === ImportTreatmentRuleType.FIXED && !updated.value) ||
           (type === ImportTreatmentRuleType.EMPTY && !updated.value)

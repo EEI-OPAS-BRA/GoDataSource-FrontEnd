@@ -160,6 +160,7 @@
         <app-import-data-treatment
             *ngIf="enableTreatments"
             [mappingKey]="savedImportPage"
+            [caseIdMask]="treatmentCaseIdMask"
             [step]="treatmentStep"
             [file]="uploader?.queue.length > 0 ? uploader.queue[0]._file : undefined"
             (goToTreatments)="goToStep(2)">

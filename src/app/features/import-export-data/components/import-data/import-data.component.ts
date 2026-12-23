@@ -181,6 +181,23 @@ const SINAN_ADDRESS_COLUMNS: {
   destination: 'addresses[].locationId',
   level: 0
 }, {
+  column: (name) => name === 'telefone',
+  destination: 'addresses[].phoneNumber',
+  level: 0
+}, {
+  column: (name) => name === 'cidaderesi',
+  destination: 'addresses[].city',
+  level: 0
+}, {
+  column: (name) => name === 'cidadenoti',
+  destination: 'addresses[].city',
+  level: 1
+}, {
+  // notifying unit name ( CNES dictionary, e.g. "Unidade notificadora" ) - not the code ( ID_UNIDADE )
+  column: (name) => name.includes('unidade') && !name.startsWith('id'),
+  destination: 'addresses[].addressLine1',
+  level: 1
+}, {
   column: (name) => name === 'endereconoti',
   destination: 'addresses[].typeId',
   level: 1
@@ -188,7 +205,26 @@ const SINAN_ADDRESS_COLUMNS: {
   column: (name) => /^municipio.*not/.test(name),
   destination: 'addresses[].locationId',
   level: 1
+}, {
+  // document type created by the SINAN treatments ( "CNS" when ID_CNS_SUS is filled ) & the document number
+  column: (name) => /^tipodedocumento\d*$/.test(name),
+  destination: 'documents[].type',
+  level: 0
+}, {
+  column: (name) => name === 'idcnssus',
+  destination: 'documents[].number',
+  level: 0
 }];
+
+/**
+ * Document type values created by the SINAN treatments ( e.g. "CNS" )
+ */
+const SINAN_DOCUMENT_TYPES: {
+  [normalizedValue: string]: string
+} = {
+  cns: 'LNG_REFERENCE_DATA_CATEGORY_DOCUMENT_TYPE_CNS',
+  cpf: 'LNG_REFERENCE_DATA_CATEGORY_DOCUMENT_TYPE_CPF'
+};
 
 /**
  * Address type values created by the SINAN treatments ( "Endereço RESI" / "Endereço NOTI" )
@@ -553,6 +589,15 @@ export class ImportDataComponent
       return 3;
     }
     return this.treatmentStep;
+  }
+
+  /**
+   * Case ID mask used by the treatments ( only when importing cases )
+   */
+  get treatmentCaseIdMask(): string {
+    return this.model === ImportServerModelNames.CASE ?
+      this.selectedOutbreak?.caseIdMask :
+      undefined;
   }
 
   get areMapFieldVisible(): boolean {
@@ -1725,6 +1770,25 @@ export class ImportDataComponent
     this._displayLoading = false;
     this._displayLoadingLocked = false;
     this.progress = null;
+
+    // map sub-options automatically ( same as the "Map sub-options" button )
+    // - after the form is displayed & validated, otherwise we don't know if there is something to map
+    const importableObject: ImportableFileModel = this.importableObject;
+    setTimeout(() => {
+      // file changed / page left in the meantime ?
+      if (
+        !importableObject ||
+        this.importableObject !== importableObject
+      ) {
+        return;
+      }
+
+      // anything to map ?
+      this.validateData();
+      if (this.needToMapOptions) {
+        this.retrieveDistinctValues();
+      }
+    }, 100);
   }
 
   /**
@@ -1752,6 +1816,11 @@ export class ImportDataComponent
       CLASSIFICACAO: 'classification',
       EVOLUCAO: 'outcomeId'
     };
+
+    // case ID created by the treatments ( notification number in the outbreak case ID mask ) - only for cases
+    if (this.model === ImportServerModelNames.CASE) {
+      aliases.ID_CASO = 'visualId';
+    }
 
     // used columns & properties
     const usedSources: Set<string> = new Set();
@@ -2024,6 +2093,14 @@ export class ImportDataComponent
         ) {
           // SINAN treatments address types
           destinationOpt = SINAN_ADDRESS_TYPES[normalizeMappingName(sourceOption)];
+        } else if (
+          importableItem.destinationField === 'documents[].type' &&
+          SINAN_DOCUMENT_TYPES[normalizeMappingName(sourceOption)] &&
+          this.importableObject.modelPropertyValuesMapChildMap[importableItem.destinationField] &&
+          this.importableObject.modelPropertyValuesMapChildMap[importableItem.destinationField][SINAN_DOCUMENT_TYPES[normalizeMappingName(sourceOption)]] !== undefined
+        ) {
+          // SINAN treatments document types ( only if the reference data exists )
+          destinationOpt = SINAN_DOCUMENT_TYPES[normalizeMappingName(sourceOption)];
         } else if (this.importableObject.modelPropertyValuesMapIndex[importableItem.destinationField]) {
           destinationOpt = this.importableObject.modelPropertyValuesMapIndex[importableItem.destinationField][sourceOptReduced];
         }

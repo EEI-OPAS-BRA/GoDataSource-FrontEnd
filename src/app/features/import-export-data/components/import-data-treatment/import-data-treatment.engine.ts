@@ -9,6 +9,7 @@ import {
   ImportTreatmentRuleType,
   ImportTreatmentValue
 } from '../../../../core/models/import-data-treatment.model';
+import { IPhoneCountry, PHONE_COUNTRIES, PhoneHelper } from '../../../../shared/forms-v2/components/app-form-phone-v2/phone-countries';
 
 /**
  * Reasons ( language tokens ) used by the issues
@@ -19,6 +20,14 @@ export enum ImportTreatmentIssueReason {
   NO_MATCH_REMOVED = 'LNG_IMPORT_TREATMENT_ISSUE_NO_MATCH_REMOVED',
   DUPLICATED_KEY = 'LNG_IMPORT_TREATMENT_ISSUE_DUPLICATED_KEY',
   NO_DICTIONARY = 'LNG_IMPORT_TREATMENT_ISSUE_NO_DICTIONARY'
+}
+
+/**
+ * Data from the import page used by some rules
+ * - caseIdMask: case ID mask of the selected outbreak ( only when importing cases )
+ */
+export interface IImportTreatmentOptions {
+  caseIdMask?: string;
 }
 
 /**
@@ -181,6 +190,98 @@ export class ImportDataTreatmentEngine {
   }
 
   /**
+   * Join the area code ( DDD ) & the phone number in the format used by the Go.Data phone fields ( e.g. +55 (88) 99725-3411 )
+   * - phone numbers that already include the area code ( 10 / 11 digits, optionally with 0 / 55 ) keep their own area code
+   * - numbers that can't be completed ( no area code / unexpected length ) are kept as they are ( only digits )
+   */
+  static formatPhone(
+    areaCode: ImportTreatmentValue,
+    phone: ImportTreatmentValue
+  ): string {
+    // nothing to format ?
+    let digits: string = ImportDataTreatmentEngine.toText(phone).replace(/\D/g, '');
+    if (!digits) {
+      return '';
+    }
+
+    // remove trunk / country prefix ( 0XX..., 55XX... )
+    if (
+      digits.length === 13 &&
+      digits.startsWith('55')
+    ) {
+      digits = digits.substring(2);
+    } else if (
+      digits.length === 12 &&
+      digits.startsWith('0')
+    ) {
+      digits = digits.substring(1);
+    }
+
+    // add area code
+    if (digits.length < 10) {
+      const area: string = ImportDataTreatmentEngine.toText(areaCode).replace(/\D/g, '').replace(/^0+/, '');
+      if (area.length === 2) {
+        digits = `${area}${digits}`;
+      }
+    }
+
+    // format
+    const brazil: IPhoneCountry = PHONE_COUNTRIES.find((country) => country.dialCode === '55');
+    return brazil && (digits.length === 10 || digits.length === 11) ?
+      PhoneHelper.toValue(brazil, digits) :
+      digits;
+  }
+
+  /**
+   * Put a number ( e.g. SINAN notification number ) in the outbreak ID mask, so the api accepts it ( e.g. CA-9999999999: 0000123 => CA-0000000123 )
+   * - same placeholders as the api: 9 - sequence number ( only one sequence ), YYYY - year
+   * - values that already match the mask, no mask, masks with other placeholders ( 0, @, &, * ) or numbers too big for the sequence are kept as they are
+   */
+  static formatVisualId(
+    mask: string,
+    value: ImportTreatmentValue,
+    now: Date = new Date()
+  ): string {
+    // nothing to format ?
+    const text: string = ImportDataTreatmentEngine.toText(value).trim();
+    if (
+      !text ||
+      !mask
+    ) {
+      return text;
+    }
+
+    // already in the mask format ?
+    const escape = (part: string): string => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const maskRegex: RegExp = new RegExp(`^${mask
+      .split(/(YYYY|9+)/)
+      .map((part) => part === 'YYYY' ?
+        '\\d{4}' :
+        (/^9+$/.test(part) ? `\\d{${part.length}}` : escape(part)))
+      .join('')}$`);
+    if (maskRegex.test(text)) {
+      return text;
+    }
+
+    // only one sequence & no other placeholders ( we can't fill them )
+    const sequences: RegExpMatchArray = mask.match(/9+/g) || [];
+    const digits: string = text.replace(/^0+(?=\d)/, '');
+    if (
+      sequences.length !== 1 ||
+      /[0@&*]/.test(mask.replace(/YYYY/g, '')) ||
+      !/^\d+$/.test(digits) ||
+      digits.length > sequences[0].length
+    ) {
+      return text;
+    }
+
+    // build
+    return mask
+      .replace(/YYYY/g, now.getFullYear().toString())
+      .replace(/9+/, digits.padStart(sequences[0].length, '0'));
+  }
+
+  /**
    * Clean text: control characters ( including U+0080 - U+009F, e.g. U+008D ) and extra spaces
    */
   static cleanText(value: string): string {
@@ -219,6 +320,7 @@ export class ImportDataTreatmentEngine {
     data: IImportTreatmentData,
     rules: IImportTreatmentRule[],
     dictionaries: IImportTreatmentDictionary[],
+    options: IImportTreatmentOptions = {},
     now: Date = new Date()
   ): IImportTreatmentResult {
     // work on a copy ( the original data is used for the "before" preview & next runs )
@@ -305,6 +407,32 @@ export class ImportDataTreatmentEngine {
               .map((source) => ImportDataTreatmentEngine.toText(item.row[source]).trim())
               .filter((value) => !!value)
               .join(separator);
+          }
+          break;
+        }
+
+        case ImportTreatmentRuleType.CASE_ID: {
+          addColumn(rule.field);
+          for (const item of rows) {
+            item.row[rule.field] = ImportDataTreatmentEngine.formatVisualId(
+              options.caseIdMask,
+              item.row[rule.source],
+              now
+            );
+          }
+          break;
+        }
+
+        case ImportTreatmentRuleType.PHONE: {
+          const sources: string[] = ImportDataTreatmentEngine.splitList(rule.source);
+          const areaColumn: string = sources.length > 1 ? sources[0] : undefined;
+          const phoneColumn: string = sources.length > 1 ? sources[1] : sources[0];
+          addColumn(rule.field);
+          for (const item of rows) {
+            item.row[rule.field] = ImportDataTreatmentEngine.formatPhone(
+              areaColumn ? item.row[areaColumn] : undefined,
+              item.row[phoneColumn]
+            );
           }
           break;
         }

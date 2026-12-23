@@ -30,6 +30,8 @@ export enum ImportTreatmentRuleType {
   FILTER = 'filter',
   TEXT = 'text',
   CONCAT = 'concat',
+  PHONE = 'phone',
+  CASE_ID = 'caseId',
   CONDITIONAL = 'conditional',
   DATES = 'dates',
   NOW = 'now',
@@ -51,7 +53,7 @@ export enum ImportTreatmentFilterMode {
 /**
  * Treatment rule
  * - field: column changed / created ( for text & dates a list of columns separated by comma; for filter & lookup the key column )
- * - source: columns used by the rule ( concat: source columns; conditional: column checked; lookup: key column in the dictionary )
+ * - source: columns used by the rule ( concat: source columns; phone: area code column, phone number column; case id: number column; conditional: column checked; lookup: key column in the dictionary )
  * - value: rule value ( filter: list of values; concat: separator; conditional / fixed / empty: text )
  */
 export interface IImportTreatmentRule {
@@ -136,6 +138,14 @@ export const IMPORT_TREATMENT_RULE_TYPES: {
     label: 'LNG_IMPORT_TREATMENT_RULE_TYPE_CONCAT',
     hint: 'LNG_IMPORT_TREATMENT_RULE_TYPE_CONCAT_HINT'
   },
+  [ImportTreatmentRuleType.PHONE]: {
+    label: 'LNG_IMPORT_TREATMENT_RULE_TYPE_PHONE',
+    hint: 'LNG_IMPORT_TREATMENT_RULE_TYPE_PHONE_HINT'
+  },
+  [ImportTreatmentRuleType.CASE_ID]: {
+    label: 'LNG_IMPORT_TREATMENT_RULE_TYPE_CASE_ID',
+    hint: 'LNG_IMPORT_TREATMENT_RULE_TYPE_CASE_ID_HINT'
+  },
   [ImportTreatmentRuleType.CONDITIONAL]: {
     label: 'LNG_IMPORT_TREATMENT_RULE_TYPE_CONDITIONAL',
     hint: 'LNG_IMPORT_TREATMENT_RULE_TYPE_CONDITIONAL_HINT'
@@ -217,6 +227,18 @@ export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate 
         value: ', '
       }),
       rule({
+        type: ImportTreatmentRuleType.CASE_ID,
+        name: 'ID do caso ( número da notificação na máscara do surto )',
+        field: 'id_caso',
+        source: 'NU_NOTIFIC'
+      }),
+      rule({
+        type: ImportTreatmentRuleType.PHONE,
+        name: 'Telefone ( DDD + número )',
+        field: 'telefone',
+        source: 'NU_DDD_TEL, NU_TELEFON'
+      }),
+      rule({
         type: ImportTreatmentRuleType.CONDITIONAL,
         name: 'Tipo de documento',
         field: 'Tipo de Documento 2',
@@ -274,6 +296,20 @@ export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate 
         source: 'ID_UNIDADE',
         dictionaryId: dictionaryUnit,
         removeUnmatched: false
+      }),
+      rule({
+        type: ImportTreatmentRuleType.CONCAT,
+        name: 'Cidade do endereço de residência',
+        field: 'cidade_resi',
+        source: 'MUNICIPIO RESI',
+        value: ', '
+      }),
+      rule({
+        type: ImportTreatmentRuleType.CONCAT,
+        name: 'Cidade do endereço de notificação',
+        field: 'cidade_noti',
+        source: 'MUNICIPIO NOT',
+        value: ', '
       }),
       rule({
         type: ImportTreatmentRuleType.HEADERS,
