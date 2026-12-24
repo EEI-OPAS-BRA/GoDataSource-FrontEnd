@@ -192,10 +192,27 @@ export const importTreatmentId = (): string => {
  * - dictionaries must be loaded by the user ( municipalities and CNES are specific to each state )
  */
 export const IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID: string = 'sinan-hanseniase';
+
+/**
+ * CNES dictionary ( notifying units ) - codes missing from the loaded dictionary are retrieved from the CNES open data api
+ */
+export const IMPORT_TREATMENT_DICTIONARY_CNES_ID: string = 'cnes-han';
+
+/**
+ * Establishments retrieved from CNES
+ */
+export interface IImportTreatmentCnesResult {
+  columns: string[];
+  rows: {
+    [column: string]: string
+  }[];
+  notFound: string[];
+  failed: string[];
+}
 export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate => {
   const dictionaryResidence: string = 'dic-mun-res';
   const dictionaryNotification: string = 'dic-mun-not';
-  const dictionaryUnit: string = 'cnes-han';
+  const dictionaryUnit: string = IMPORT_TREATMENT_DICTIONARY_CNES_ID;
   const rule = (data: Partial<IImportTreatmentRule>): IImportTreatmentRule => ({
     id: importTreatmentId(),
     active: true,

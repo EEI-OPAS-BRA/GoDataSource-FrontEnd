@@ -10,6 +10,7 @@ import { AppListTableV2ColumnHeaderComponent } from './app-list-table-v2/compone
 import { AppListTableV2LoadingComponent } from './app-list-table-v2/components/loading/app-list-table-v2-loading.component';
 import { AppListTableV2NoDataComponent } from './app-list-table-v2/components/no-data/app-list-table-v2-no-data.component';
 import { AppCreateViewModifyV2Component } from './app-create-view-modify-v2/app-create-view-modify-v2.component';
+import { AppHealthUnitSearchV2Component } from './app-health-unit-search-v2/app-health-unit-search-v2.component';
 import { AppSelectLanguageV2Component } from './app-select-language-v2/app-select-language-v2.component';
 import { AppBasicPageV2Component } from './app-basic-page-v2/app-basic-page-v2.component';
 import { AppListTableV2ObfuscateComponent } from './app-list-table-v2/components/obfuscate/app-list-table-v2-obfuscate.component';
@@ -35,6 +36,7 @@ export const components: any[] = [
   AppBreadcrumbV2Component,
   AppChangesV2Component,
   AppCreateViewModifyV2Component,
+  AppHealthUnitSearchV2Component,
   AppInfoBannerV2Component,
   AppListTableV2ActionsComponent,
   AppListTableV2ButtonComponent,
