@@ -6,10 +6,12 @@ import {
   IImportTreatmentResult,
   IImportTreatmentRule,
   IImportTreatmentTemplate,
+  IMPORT_TREATMENT_BUILT_IN_TEMPLATES,
+  IMPORT_TREATMENT_DICTIONARY_CNES_ID,
   IMPORT_TREATMENT_RULE_TYPES,
+  IMPORT_TREATMENT_TEMPLATE_LEPROSY_CONTACTS_ID,
   IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID,
   importTreatmentId,
-  importTreatmentTemplateSinanLeprosy,
   ImportTreatmentFilterMode,
   ImportTreatmentRow,
   ImportTreatmentRuleType
@@ -51,6 +53,9 @@ interface ITemplateOption {
 })
 export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
   // template options that aren't saved
+  // CNES dictionary key column & codes sent per request
+  static readonly CNES_KEY_COLUMN: string = 'ID_UNIDADE';
+  static readonly CNES_MAX_CODES_PER_REQUEST: number = 500;
   static readonly TEMPLATE_BLANK_ID: string = 'blank';
 
   // preview size
@@ -63,6 +68,9 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
   ImportTreatmentEncoding = ImportTreatmentEncoding;
   PREVIEW_ROWS = ImportDataTreatmentComponent.PREVIEW_ROWS;
   PREVIEW_ISSUES = ImportDataTreatmentComponent.PREVIEW_ISSUES;
+
+  // built-in template offered on this import page ( e.g. SINAN for cases, leprosy contacts for contacts )
+  @Input() builtInTemplateId: string = IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID;
 
   // import page ( templates are saved per page )
   private _mappingKey: string;
@@ -142,6 +150,19 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
   // dictionaries kept in the database ( used when the template dictionary wasn't loaded by the user )
   systemDictionaries: IImportTreatmentDictionary[] = [];
 
+  // establishments retrieved from CNES ( codes missing from the CNES dictionary )
+  private _cnesRows: Map<string, { [column: string]: string }> = new Map();
+  private _cnesColumns: string[] = [];
+  private _cnesRequested: Set<string> = new Set();
+  private _cnesPending: number = 0;
+  private _cnesMerged: {
+    base: IImportTreatmentDictionary,
+    size: number,
+    dictionary: IImportTreatmentDictionary
+  };
+  cnesNotFound: Set<string> = new Set();
+  cnesFailed: Set<string> = new Set();
+
   // result
   processing: boolean = false;
   result: IImportTreatmentResult;
@@ -182,9 +203,179 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
 
   /**
    * Dictionaries used by the treatments
-   * - a dictionary loaded by the user in the template wins, otherwise the system dictionary with the same id is used
+   * - CNES dictionary also receives the establishments retrieved from CNES ( codes it doesn't have )
    */
   get dictionaries(): IImportTreatmentDictionary[] {
+    return this.baseDictionaries.map((dictionary) => dictionary.id === IMPORT_TREATMENT_DICTIONARY_CNES_ID ?
+      this.cnesDictionary(dictionary) :
+      dictionary);
+  }
+
+  /**
+   * CNES dictionary + establishments retrieved from CNES
+   */
+  private cnesDictionary(base: IImportTreatmentDictionary): IImportTreatmentDictionary {
+    // nothing retrieved ?
+    if (!this._cnesRows.size) {
+      return base;
+    }
+
+    // same as before ?
+    if (
+      this._cnesMerged &&
+      this._cnesMerged.base === base &&
+      this._cnesMerged.size === this._cnesRows.size
+    ) {
+      return this._cnesMerged.dictionary;
+    }
+
+    // merge ( dictionary rows win )
+    const keys: Set<string> = new Set((base.rows || []).map((row) => ImportDataTreatmentEngine.compareKey(row[ImportDataTreatmentComponent.CNES_KEY_COLUMN])));
+    const rows = [
+      ...(base.rows || []),
+      ...Array.from(this._cnesRows.entries())
+        .filter(([key]) => !keys.has(key))
+        .map(([, row]) => row)
+    ];
+    const columns: string[] = [...(base.columns || [])];
+    this._cnesColumns.forEach((column) => {
+      if (!columns.includes(column)) {
+        columns.push(column);
+      }
+    });
+    this._cnesMerged = {
+      base,
+      size: this._cnesRows.size,
+      dictionary: {
+        ...base,
+        columns,
+        rows
+      }
+    };
+    return this._cnesMerged.dictionary;
+  }
+
+  /**
+   * Retrieving establishments from CNES ?
+   */
+  get cnesLoading(): boolean {
+    return this._cnesPending > 0;
+  }
+
+  /**
+   * Establishments retrieved from CNES that are used ( not in the loaded dictionary )
+   */
+  get cnesRowsCount(): number {
+    const base: IImportTreatmentDictionary = this.baseDictionaries.find((dictionary) => dictionary.id === IMPORT_TREATMENT_DICTIONARY_CNES_ID);
+    const dictionary: IImportTreatmentDictionary = base ? this.cnesDictionary(base) : undefined;
+    return dictionary ?
+      dictionary.rows.length - (base.rows || []).length :
+      0;
+  }
+
+  /**
+   * Lookup rule uses the CNES dictionary ?
+   */
+  isCnesRule(rule: IImportTreatmentRule): boolean {
+    return rule.type === ImportTreatmentRuleType.LOOKUP &&
+      rule.dictionaryId === IMPORT_TREATMENT_DICTIONARY_CNES_ID;
+  }
+
+  /**
+   * Retrieve from CNES the units of the file that aren't in the CNES dictionary
+   */
+  private loadCnesEstablishments(): void {
+    // anything to retrieve ?
+    const rules: IImportTreatmentRule[] = this.enabled && this.data ?
+      this.template.rules.filter((rule) => rule.active && this.isCnesRule(rule)) :
+      [];
+    if (!rules.length) {
+      return;
+    }
+
+    // codes already in the dictionary
+    const base: IImportTreatmentDictionary = this.baseDictionaries.find((dictionary) => dictionary.id === IMPORT_TREATMENT_DICTIONARY_CNES_ID);
+    const keyColumn: string = rules[0].source || ImportDataTreatmentComponent.CNES_KEY_COLUMN;
+    const known: Set<string> = new Set((base?.rows || []).map((row) => ImportDataTreatmentEngine.compareKey(row[keyColumn])));
+
+    // codes of the records that reach the lookup ( e.g. after the municipalities filter )
+    const before = ImportDataTreatmentEngine.apply(
+      this.data,
+      this.template.rules.slice(0, this.template.rules.indexOf(rules[0])),
+      this.baseDictionaries,
+      { caseIdMask: this.caseIdMask }
+    );
+    const codes: Set<string> = new Set();
+    rules.forEach((rule) => {
+      const column: string = before.columns.find((item) => item.trim().toLowerCase() === (rule.field || '').trim().toLowerCase());
+      if (!column) {
+        return;
+      }
+      before.rows.forEach((row) => {
+        const code: string = ImportDataTreatmentEngine.compareKey(row[column]);
+        if (
+          /^\d{1,7}$/.test(code) &&
+          !known.has(code) &&
+          !this._cnesRows.has(code) &&
+          !this._cnesRequested.has(code)
+        ) {
+          codes.add(code);
+        }
+      });
+    });
+    if (!codes.size) {
+      return;
+    }
+
+    // retrieve
+    const list: string[] = Array.from(codes);
+    list.forEach((code) => this._cnesRequested.add(code));
+    for (let index = 0; index < list.length; index += ImportDataTreatmentComponent.CNES_MAX_CODES_PER_REQUEST) {
+      const chunk: string[] = list.slice(index, index + ImportDataTreatmentComponent.CNES_MAX_CODES_PER_REQUEST);
+      this._cnesPending++;
+      this.importTreatmentTemplateDataService
+        .getCnesEstablishments(chunk)
+        .subscribe({
+          next: (result) => {
+            this._cnesPending--;
+            if (this._destroyed) {
+              return;
+            }
+            this._cnesColumns = result?.columns || this._cnesColumns;
+            (result?.rows || []).forEach((row) => {
+              this._cnesRows.set(ImportDataTreatmentEngine.compareKey(row[ImportDataTreatmentComponent.CNES_KEY_COLUMN]), row);
+            });
+            (result?.notFound || []).forEach((code) => this.cnesNotFound.add(code));
+            (result?.failed || []).forEach((code) => this.cnesFailed.add(code));
+            this.scheduleProcess();
+          },
+          error: () => {
+            this._cnesPending--;
+            if (this._destroyed) {
+              return;
+            }
+            chunk.forEach((code) => this.cnesFailed.add(code));
+            this.detectChanges();
+          }
+        });
+    }
+    this.detectChanges();
+  }
+
+  /**
+   * Try again the codes that couldn't be retrieved from CNES
+   */
+  retryCnes(): void {
+    this.cnesFailed.forEach((code) => this._cnesRequested.delete(code));
+    this.cnesFailed.clear();
+    this.scheduleProcess();
+  }
+
+  /**
+   * Dictionaries of the template / system
+   * - a dictionary loaded by the user in the template wins, otherwise the system dictionary with the same id is used
+   */
+  get baseDictionaries(): IImportTreatmentDictionary[] {
     const result: IImportTreatmentDictionary[] = this.template.dictionaries.map((dictionary) => {
       if (dictionary.rows?.length) {
         return dictionary;
@@ -244,6 +435,15 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * Label of the button that starts with the built-in template of this page
+   */
+  get builtInTemplateButtonLabel(): string {
+    return this.builtInTemplateId === IMPORT_TREATMENT_TEMPLATE_LEPROSY_CONTACTS_ID ?
+      'LNG_IMPORT_TREATMENT_BUTTON_USE_CONTACTS' :
+      'LNG_IMPORT_TREATMENT_BUTTON_USE_SINAN';
+  }
+
+  /**
    * Name of the selected template
    */
   get selectedTemplateLabel(): string {
@@ -272,7 +472,7 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
   get canSaveTemplate(): boolean {
     return !!this.template.id &&
       !this.template.readOnly &&
-      this.template.id !== IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID &&
+      !IMPORT_TREATMENT_BUILT_IN_TEMPLATES[this.template.id] &&
       this.template.id !== ImportDataTreatmentComponent.TEMPLATE_BLANK_ID;
   }
 
@@ -353,6 +553,8 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
         return `${rule.source || ''} ( "${rule.value === undefined || rule.value === null ? ', ' : rule.value}" )`;
       case ImportTreatmentRuleType.PHONE:
         return rule.source || '';
+      case ImportTreatmentRuleType.AGE:
+        return rule.source || '';
       case ImportTreatmentRuleType.CASE_ID:
         return `${rule.source || ''} ( ${this.caseIdMask || this.i18nService.instant('LNG_IMPORT_TREATMENT_LABEL_NO_CASE_ID_MASK')} )`;
       case ImportTreatmentRuleType.CONDITIONAL:
@@ -376,7 +578,7 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
    * Dictionary of a lookup rule
    */
   ruleDictionary(rule: IImportTreatmentRule): IImportTreatmentDictionary {
-    return this.dictionaries.find((dictionary) => dictionary.id === rule.dictionaryId);
+    return this.baseDictionaries.find((dictionary) => dictionary.id === rule.dictionaryId);
   }
 
   /**
@@ -471,6 +673,7 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
       this.detectChanges();
       return;
     }
+    this.loadCnesEstablishments();
     this.processing = true;
     this.detectChanges();
     this._processTimer = setTimeout(() => {
@@ -671,6 +874,7 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
       ImportTreatmentRuleType.PHONE,
       ImportTreatmentRuleType.CASE_ID,
       ImportTreatmentRuleType.CONDITIONAL,
+      ImportTreatmentRuleType.AGE,
       ImportTreatmentRuleType.NOW,
       ImportTreatmentRuleType.FIXED,
       ImportTreatmentRuleType.EMPTY
@@ -741,8 +945,8 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
             type: V2SideDialogConfigInputType.TEXT,
             name: 'sourceList',
             placeholder: 'LNG_IMPORT_TREATMENT_FIELD_SOURCE_COLUMNS',
-            value: [ImportTreatmentRuleType.CONCAT, ImportTreatmentRuleType.PHONE, ImportTreatmentRuleType.CASE_ID].includes(rule.type) ? rule.source : '',
-            visible: is(ImportTreatmentRuleType.CONCAT, ImportTreatmentRuleType.PHONE, ImportTreatmentRuleType.CASE_ID)
+            value: [ImportTreatmentRuleType.CONCAT, ImportTreatmentRuleType.PHONE, ImportTreatmentRuleType.CASE_ID, ImportTreatmentRuleType.AGE].includes(rule.type) ? rule.source : '',
+            visible: is(ImportTreatmentRuleType.CONCAT, ImportTreatmentRuleType.PHONE, ImportTreatmentRuleType.CASE_ID, ImportTreatmentRuleType.AGE)
           },
           {
             type: V2SideDialogConfigInputType.TEXT,
@@ -860,6 +1064,7 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
             updated.source = text('sourceList');
             break;
           case ImportTreatmentRuleType.CASE_ID:
+          case ImportTreatmentRuleType.AGE:
             updated.field = text('fieldTarget');
             updated.source = ImportDataTreatmentEngine.splitList(text('sourceList'))[0] || '';
             break;
@@ -891,6 +1096,7 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
           (type === ImportTreatmentRuleType.CONCAT && !updated.source) ||
           (type === ImportTreatmentRuleType.PHONE && !updated.source) ||
           (type === ImportTreatmentRuleType.CASE_ID && !updated.source) ||
+          (type === ImportTreatmentRuleType.AGE && !updated.source) ||
           (type === ImportTreatmentRuleType.CONDITIONAL && (!updated.source || !updated.value)) ||
           (type === ImportTreatmentRuleType.FIXED && !updated.value) ||
           (type === ImportTreatmentRuleType.EMPTY && !updated.value)
@@ -1004,11 +1210,14 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
       {
         id: ImportDataTreatmentComponent.TEMPLATE_BLANK_ID,
         label: this.i18nService.instant('LNG_IMPORT_TREATMENT_TEMPLATE_BLANK')
-      }, {
-        id: IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID,
-        label: `${importTreatmentTemplateSinanLeprosy().name} ( ${this.i18nService.instant('LNG_IMPORT_TREATMENT_TEMPLATE_BUILT_IN')} )`
       }
     ];
+    const builtInTemplate = IMPORT_TREATMENT_BUILT_IN_TEMPLATES[this.builtInTemplateId] || IMPORT_TREATMENT_BUILT_IN_TEMPLATES[IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID];
+    const builtInTemplateData: IImportTreatmentTemplate = builtInTemplate();
+    builtIn.push({
+      id: builtInTemplateData.id,
+      label: `${builtInTemplateData.name} ( ${this.i18nService.instant('LNG_IMPORT_TREATMENT_TEMPLATE_BUILT_IN')} )`
+    });
     this.templateOptions = builtIn;
 
     // remember last choice
@@ -1105,8 +1314,8 @@ export class ImportDataTreatmentComponent implements OnInit, OnDestroy {
     };
 
     // built-in
-    if (templateId === IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID) {
-      apply(importTreatmentTemplateSinanLeprosy());
+    if (IMPORT_TREATMENT_BUILT_IN_TEMPLATES[templateId]) {
+      apply(IMPORT_TREATMENT_BUILT_IN_TEMPLATES[templateId]());
       return;
     }
     if (

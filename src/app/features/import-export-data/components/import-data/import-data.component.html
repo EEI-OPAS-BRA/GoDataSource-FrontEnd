@@ -159,6 +159,7 @@
         <!-- Data treatments ( before upload ) -->
         <app-import-data-treatment
             *ngIf="enableTreatments"
+            [builtInTemplateId]="treatmentBuiltInTemplateId"
             [mappingKey]="savedImportPage"
             [caseIdMask]="treatmentCaseIdMask"
             [step]="treatmentStep"

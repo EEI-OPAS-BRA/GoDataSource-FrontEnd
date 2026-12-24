@@ -34,6 +34,7 @@ export enum ImportTreatmentRuleType {
   CASE_ID = 'caseId',
   CONDITIONAL = 'conditional',
   DATES = 'dates',
+  AGE = 'age',
   NOW = 'now',
   FIXED = 'fixed',
   EMPTY = 'empty',
@@ -53,7 +54,7 @@ export enum ImportTreatmentFilterMode {
 /**
  * Treatment rule
  * - field: column changed / created ( for text & dates a list of columns separated by comma; for filter & lookup the key column )
- * - source: columns used by the rule ( concat: source columns; phone: area code column, phone number column; case id: number column; conditional: column checked; lookup: key column in the dictionary )
+ * - source: columns used by the rule ( concat: source columns; phone: area code column, phone number column; case id: number column; age: date of birth column; conditional: column checked; lookup: key column in the dictionary )
  * - value: rule value ( filter: list of values; concat: separator; conditional / fixed / empty: text )
  */
 export interface IImportTreatmentRule {
@@ -154,6 +155,10 @@ export const IMPORT_TREATMENT_RULE_TYPES: {
     label: 'LNG_IMPORT_TREATMENT_RULE_TYPE_DATES',
     hint: 'LNG_IMPORT_TREATMENT_RULE_TYPE_DATES_HINT'
   },
+  [ImportTreatmentRuleType.AGE]: {
+    label: 'LNG_IMPORT_TREATMENT_RULE_TYPE_AGE',
+    hint: 'LNG_IMPORT_TREATMENT_RULE_TYPE_AGE_HINT'
+  },
   [ImportTreatmentRuleType.NOW]: {
     label: 'LNG_IMPORT_TREATMENT_RULE_TYPE_NOW',
     hint: 'LNG_IMPORT_TREATMENT_RULE_TYPE_NOW_HINT'
@@ -192,10 +197,27 @@ export const importTreatmentId = (): string => {
  * - dictionaries must be loaded by the user ( municipalities and CNES are specific to each state )
  */
 export const IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID: string = 'sinan-hanseniase';
+
+/**
+ * CNES dictionary ( notifying units ) - codes missing from the loaded dictionary are retrieved from the CNES open data api
+ */
+export const IMPORT_TREATMENT_DICTIONARY_CNES_ID: string = 'cnes-han';
+
+/**
+ * Establishments retrieved from CNES
+ */
+export interface IImportTreatmentCnesResult {
+  columns: string[];
+  rows: {
+    [column: string]: string
+  }[];
+  notFound: string[];
+  failed: string[];
+}
 export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate => {
   const dictionaryResidence: string = 'dic-mun-res';
   const dictionaryNotification: string = 'dic-mun-not';
-  const dictionaryUnit: string = 'cnes-han';
+  const dictionaryUnit: string = IMPORT_TREATMENT_DICTIONARY_CNES_ID;
   const rule = (data: Partial<IImportTreatmentRule>): IImportTreatmentRule => ({
     id: importTreatmentId(),
     active: true,
@@ -210,6 +232,8 @@ export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate 
       rule({
         type: ImportTreatmentRuleType.FILTER,
         name: 'Filtrar municípios de residência',
+        // useful, but not by default ( the municipalities are specific to each place )
+        active: false,
         field: 'ID_MN_RESI',
         value: '230765, 231290, 230440',
         filterMode: ImportTreatmentFilterMode.KEEP
@@ -222,6 +246,7 @@ export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate 
       rule({
         type: ImportTreatmentRuleType.CONCAT,
         name: 'Unificar endereço',
+        active: false,
         field: 'endereco',
         source: 'NM_BAIRRO, NM_LOGRADO, NU_NUMERO, NM_COMPLEM',
         value: ', '
@@ -249,6 +274,12 @@ export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate 
         type: ImportTreatmentRuleType.DATES,
         name: 'Padronizar datas',
         field: 'DT_NOTIFIC, DT_NASC'
+      }),
+      rule({
+        type: ImportTreatmentRuleType.AGE,
+        name: 'Idade ( calculada a partir da data de nascimento )',
+        field: 'idade',
+        source: 'DT_NASC'
       }),
       rule({
         type: ImportTreatmentRuleType.NOW,
@@ -297,9 +328,25 @@ export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate 
         dictionaryId: dictionaryUnit,
         removeUnmatched: false
       }),
+      // notifying unit => health unit of the residence address ( unit shown on the case map )
+      rule({
+        type: ImportTreatmentRuleType.CONCAT,
+        name: 'CNES da unidade de acompanhamento ( unidade notificadora )',
+        field: 'cnes_acompanhamento',
+        source: 'ID_UNIDADE',
+        value: ''
+      }),
+      rule({
+        type: ImportTreatmentRuleType.CONCAT,
+        name: 'Nome da unidade de acompanhamento ( CNES )',
+        field: 'unidade_acompanhamento',
+        source: 'Unidade notificadora',
+        value: ''
+      }),
       rule({
         type: ImportTreatmentRuleType.CONCAT,
         name: 'Cidade do endereço de residência',
+        active: false,
         field: 'cidade_resi',
         source: 'MUNICIPIO RESI',
         value: ', '
@@ -307,6 +354,7 @@ export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate 
       rule({
         type: ImportTreatmentRuleType.CONCAT,
         name: 'Cidade do endereço de notificação',
+        active: false,
         field: 'cidade_noti',
         source: 'MUNICIPIO NOT',
         value: ', '
@@ -339,4 +387,62 @@ export const importTreatmentTemplateSinanLeprosy = (): IImportTreatmentTemplate 
       }
     ]
   };
+};
+
+/**
+ * Built-in template: Leprosy contacts ( contacts spreadsheet linked to the case by the notification number )
+ * - headers aren't cleaned: questionnaire columns use the Go.Data export format ( e.g. "Raça [MV 1] 1" ), recognized by the mapping
+ */
+export const IMPORT_TREATMENT_TEMPLATE_LEPROSY_CONTACTS_ID: string = 'hanseniase-contatos';
+export const importTreatmentTemplateLeprosyContacts = (): IImportTreatmentTemplate => {
+  const rule = (data: Partial<IImportTreatmentRule>): IImportTreatmentRule => ({
+    id: importTreatmentId(),
+    active: true,
+    ...data
+  } as IImportTreatmentRule);
+
+  return {
+    id: IMPORT_TREATMENT_TEMPLATE_LEPROSY_CONTACTS_ID,
+    name: 'Hanseníase – Contatos',
+    readOnly: true,
+    rules: [
+      rule({
+        type: ImportTreatmentRuleType.TEXT,
+        name: 'ID do caso como texto',
+        field: 'ID do CASO'
+      }),
+      rule({
+        type: ImportTreatmentRuleType.CASE_ID,
+        name: 'ID do caso ( número da notificação na máscara do surto )',
+        field: 'id_caso',
+        source: 'ID do CASO'
+      }),
+      rule({
+        type: ImportTreatmentRuleType.DATES,
+        name: 'Padronizar datas',
+        field: 'Data de nascimento, Data do ultimo Contato, Data do ultimo contato_2'
+      }),
+      rule({
+        type: ImportTreatmentRuleType.FIXED,
+        name: 'Tipo de endereço atual ( contatos novos precisam de um endereço atual )',
+        field: 'Endereço_RESI',
+        value: 'Endereço RESI'
+      }),
+      rule({
+        type: ImportTreatmentRuleType.CLEAN,
+        name: 'Limpar textos'
+      })
+    ],
+    dictionaries: []
+  };
+};
+
+/**
+ * Built-in templates
+ */
+export const IMPORT_TREATMENT_BUILT_IN_TEMPLATES: {
+  [id: string]: () => IImportTreatmentTemplate
+} = {
+  [IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID]: importTreatmentTemplateSinanLeprosy,
+  [IMPORT_TREATMENT_TEMPLATE_LEPROSY_CONTACTS_ID]: importTreatmentTemplateLeprosyContacts
 };

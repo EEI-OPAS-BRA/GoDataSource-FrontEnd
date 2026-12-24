@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { catchError, map, shareReplay } from 'rxjs/operators';
 import { RequestQueryBuilder } from '../../helperClasses/request-query-builder';
-import { IImportTreatmentDictionary, IImportTreatmentTemplate } from '../../models/import-data-treatment.model';
+import { IImportTreatmentCnesResult, IImportTreatmentDictionary, IImportTreatmentTemplate } from '../../models/import-data-treatment.model';
 
 /**
  * Data treatment templates used by the imports ( saved per import page, private or public )
@@ -98,6 +98,13 @@ export class ImportTreatmentTemplateDataService {
       );
     }
     return this._systemDictionaries$;
+  }
+
+  /**
+   * Health establishments retrieved from CNES ( Ministério da Saúde open data api, through the Go.Data api )
+   */
+  getCnesEstablishments(codes: string[]): Observable<IImportTreatmentCnesResult> {
+    return this.http.get(`import-treatment-dictionaries/cnes-establishments?codes=${encodeURIComponent(codes.join(','))}`) as Observable<IImportTreatmentCnesResult>;
   }
 
   /**

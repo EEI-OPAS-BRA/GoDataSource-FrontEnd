@@ -576,6 +576,7 @@ export interface ICreateViewModifyV2TabInputAddress extends ICreateViewModifyV2T
   optionalMandatoryChildFields?: string[]; // child fields (e.g. typeId, locationId) forced to be NOT mandatory regardless of outbreak visible/mandatory config
   hidePostalCode?: boolean; // the outbreak hides the postal code
   postalCodeLookup?: boolean; // fill in the address from the postal code typed
+  healthUnitSearch?: boolean; // search ( CNES ) & select the health unit responsible for the follow-up
   validators?: {
     required?: () => boolean
   };

@@ -30,6 +30,10 @@ export class AddressModel {
   complemento: string;
   bairro: string;
 
+  // health unit responsible for the follow-up ( CNES )
+  healthUnitCnes: string;
+  healthUnitName: string;
+
   // used by ui
   filterLocationIds: string[];
   // used by ui - location filter values per address type (typeId => location ids)
@@ -81,6 +85,7 @@ export class AddressModel {
       !!address.numero ||
       !!address.complemento ||
       !!address.bairro ||
+      !!address.healthUnitCnes ||
       !!address.emailAddress || (
         typeof address.geoLocation?.lat === 'number' &&
         typeof address.geoLocation?.lng === 'number'
@@ -117,6 +122,8 @@ export class AddressModel {
     this.numero = _.get(data, 'numero');
     this.complemento = _.get(data, 'complemento');
     this.bairro = _.get(data, 'bairro');
+    this.healthUnitCnes = _.get(data, 'healthUnitCnes');
+    this.healthUnitName = _.get(data, 'healthUnitName');
   }
 
   get fullAddress() {

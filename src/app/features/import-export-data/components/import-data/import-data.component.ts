@@ -81,6 +81,10 @@ import { IV2ActionIcon, V2ActionType } from '../../../../shared/components-v2/ap
 import { Headers } from 'ng2-file-upload/file-upload/file-uploader.class';
 import { ImportDataTreatmentComponent } from '../import-data-treatment/import-data-treatment.component';
 import { AddressType } from '../../../../core/models/address.model';
+import {
+  IMPORT_TREATMENT_TEMPLATE_LEPROSY_CONTACTS_ID,
+  IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID
+} from '../../../../core/models/import-data-treatment.model';
 
 export enum ImportServerModelNames {
   CASE_LAB_RESULTS = 'labResult',
@@ -193,6 +197,15 @@ const SINAN_ADDRESS_COLUMNS: {
   destination: 'addresses[].city',
   level: 1
 }, {
+  // health unit of the residence address ( notifying unit retrieved from CNES ) - before the notifying unit name below
+  column: (name) => name === 'cnesacompanhamento',
+  destination: 'addresses[].healthUnitCnes',
+  level: 0
+}, {
+  column: (name) => name === 'unidadeacompanhamento',
+  destination: 'addresses[].healthUnitName',
+  level: 0
+}, {
   // notifying unit name ( CNES dictionary, e.g. "Unidade notificadora" ) - not the code ( ID_UNIDADE )
   column: (name) => name.includes('unidade') && !name.startsWith('id'),
   destination: 'addresses[].addressLine1',
@@ -213,6 +226,25 @@ const SINAN_ADDRESS_COLUMNS: {
 }, {
   column: (name) => name === 'idcnssus',
   destination: 'documents[].number',
+  level: 0
+}];
+
+/**
+ * Contact columns created by the contacts treatments => contact / relationship properties
+ * - "ID do CASO" ( in the case ID mask ) => case linked to the contact ( the api finds the case by its visual ID )
+ * - "Data do ultimo Contato" is mapped by name to the contact date of last contact, the copy ( _2 ) to the relationship contact date
+ */
+const CONTACT_COLUMNS: {
+  column: (normalizedName: string) => boolean,
+  destination: string,
+  level: number
+}[] = [{
+  column: (name) => name === 'idcaso',
+  destination: 'relationship.persons[].id',
+  level: 0
+}, {
+  column: (name) => name === 'datadoultimocontato2',
+  destination: 'relationship.contactDate',
   level: 0
 }];
 
@@ -592,12 +624,22 @@ export class ImportDataComponent
   }
 
   /**
-   * Case ID mask used by the treatments ( only when importing cases )
+   * Case ID mask used by the treatments ( cases & contacts - contacts are linked to the case by its ID )
    */
   get treatmentCaseIdMask(): string {
-    return this.model === ImportServerModelNames.CASE ?
+    return this.model === ImportServerModelNames.CASE ||
+      this.model === ImportServerModelNames.CONTACT ?
       this.selectedOutbreak?.caseIdMask :
       undefined;
+  }
+
+  /**
+   * Built-in treatments template offered on this import page
+   */
+  get treatmentBuiltInTemplateId(): string {
+    return this.model === ImportServerModelNames.CONTACT ?
+      IMPORT_TREATMENT_TEMPLATE_LEPROSY_CONTACTS_ID :
+      IMPORT_TREATMENT_TEMPLATE_SINAN_LEPROSY_ID;
   }
 
   get areMapFieldVisible(): boolean {
@@ -1808,6 +1850,8 @@ export class ImportDataComponent
     } = {
       NM_PACIENT: 'firstName',
       DT_NASC: 'dob',
+      // age calculated by the treatments from the date of birth
+      IDADE: 'age.years',
       DT_NOTIFIC: 'dateOfReporting',
       CS_SEXO: 'gender',
       DT_SIN_PRI: 'dateOfOnset',
@@ -1875,7 +1919,10 @@ export class ImportDataComponent
         undefined;
     };
 
-    // SINAN address columns ( otherwise records fail with "One of the addresses must be set as Current address" )
+    // SINAN address columns ( otherwise records fail with "One of the addresses must be set as Current address" ) & contact columns
+    const knownColumns = this.model === ImportServerModelNames.CONTACT ?
+      [...CONTACT_COLUMNS, ...SINAN_ADDRESS_COLUMNS] :
+      SINAN_ADDRESS_COLUMNS;
     (this.importableObject.fileHeaders || []).forEach((column: string) => {
       // already mapped ?
       if (
@@ -1887,7 +1934,7 @@ export class ImportDataComponent
 
       // address column ?
       const normalizedColumn: string = normalizeMappingName(column);
-      const addressColumn = SINAN_ADDRESS_COLUMNS.find((item) => item.column(normalizedColumn));
+      const addressColumn = knownColumns.find((item) => item.column(normalizedColumn));
       if (
         !addressColumn ||
         this.importableObject.modelPropertiesKeyValueMap[addressColumn.destination] === undefined ||
@@ -1902,13 +1949,20 @@ export class ImportDataComponent
         column,
         this.importableObject
       );
-      importableItem.setSourceDestinationLevel(
-        0,
-        addressColumn.level
-      );
+      if (addressColumn.destination.indexOf('[]') > -1) {
+        importableItem.setSourceDestinationLevel(
+          0,
+          addressColumn.level
+        );
+      }
       this.addMapOptionsIfNecessary(importableItem);
+      if (mapOfRequiredDestinationFields[importableItem.destinationField]) {
+        importableItem.readonly = true;
+        delete mapOfRequiredDestinationFields[importableItem.destinationField];
+      }
       this.mappedFields.push(importableItem);
       usedSources.add(column);
+      usedDestinations.add(addressColumn.destination);
     });
 
     // map

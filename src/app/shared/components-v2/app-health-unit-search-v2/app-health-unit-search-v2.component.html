@@ -1,0 +1,194 @@
+<div
+  class="gd-health-unit-search">
+
+  <!-- Unit responsible for the follow-up -->
+  <div
+    class="gd-health-unit-search-card gd-health-unit-search-card-unit">
+    <div
+      class="gd-health-unit-search-title">{{'LNG_ADDRESS_HEALTH_UNIT_TITLE' | translate}}</div>
+
+    <ng-container
+      *ngIf="editable">
+      <!-- Search -->
+      <div
+        class="gd-health-unit-search-box">
+        <mat-icon>search</mat-icon>
+        <input
+          type="text"
+          [ngModel]="searchText"
+          (ngModelChange)="searchTextChanged($event)"
+          [ngModelOptions]="{ standalone: true }"
+          [placeholder]="'LNG_ADDRESS_HEALTH_UNIT_SEARCH_PLACEHOLDER' | translate"
+          (keydown)="searchKeydown($event)"
+          autocomplete="off" />
+        <mat-icon
+          *ngIf="status === 'searching'"
+          class="gd-health-unit-search-spin">autorenew</mat-icon>
+      </div>
+
+      <!-- Units found -->
+      <mat-select
+        class="gd-health-unit-search-select"
+        [value]="address?.healthUnitCnes"
+        [placeholder]="'LNG_ADDRESS_HEALTH_UNIT_SELECT_PLACEHOLDER' | translate"
+        panelClass="gd-health-unit-search-select-panel"
+        (openedChange)="dropdownOpened($event)"
+        (selectionChange)="selectByCnes($event.value)">
+        <mat-option
+          *ngFor="let unit of dropdownUnits; trackBy: trackByCnes"
+          [value]="unit.cnes">
+          {{unit.name}}{{unit.neighborhood ? ' — ' + unit.neighborhood : ''}}{{distanceLabel(unit) ? ' ( ' + distanceLabel(unit) + ' )' : ''}}
+        </mat-option>
+        <mat-option
+          *ngIf="!dropdownUnits.length"
+          disabled>
+          {{(status === 'searching' ? 'LNG_ADDRESS_HEALTH_UNIT_SEARCHING' : 'LNG_ADDRESS_HEALTH_UNIT_TYPE_TO_SEARCH') | translate}}
+        </mat-option>
+      </mat-select>
+
+      <!-- Select on the map -->
+      <button
+        type="button"
+        mat-stroked-button
+        class="gd-health-unit-search-map-button"
+        [disabled]="status === 'searching'"
+        (click)="selectOnMap()">
+        <mat-icon>map</mat-icon>
+        {{'LNG_ADDRESS_HEALTH_UNIT_BUTTON_SELECT_ON_MAP' | translate}}
+      </button>
+
+      <!-- Current location ( device ) -->
+      <button
+        *ngIf="canLocate"
+        type="button"
+        mat-stroked-button
+        class="gd-health-unit-search-map-button"
+        [disabled]="status === 'searching' || status === 'locating'"
+        [matTooltip]="'LNG_ADDRESS_HEALTH_UNIT_BUTTON_MY_LOCATION_DESCRIPTION' | translate"
+        (click)="useCurrentLocation()">
+        <mat-icon>my_location</mat-icon>
+        {{'LNG_ADDRESS_HEALTH_UNIT_BUTTON_MY_LOCATION' | translate}}
+      </button>
+
+      <!-- Status -->
+      <div
+        *ngIf="status !== 'idle' && status !== 'searching'"
+        [ngSwitch]="status"
+        class="gd-health-unit-search-status">
+        <span *ngSwitchCase="'done'">{{'LNG_ADDRESS_HEALTH_UNIT_RESULTS' | translate:{ shown: units.length, total: total } }}</span>
+        <span *ngSwitchCase="'notFound'" class="gd-health-unit-search-warn">{{'LNG_ADDRESS_HEALTH_UNIT_NOT_FOUND' | translate}}</span>
+        <span *ngSwitchCase="'municipalityRequired'" class="gd-health-unit-search-warn">{{'LNG_ADDRESS_HEALTH_UNIT_MUNICIPALITY_REQUIRED' | translate}}</span>
+        <span *ngSwitchCase="'failed'" class="gd-health-unit-search-warn">{{'LNG_ADDRESS_HEALTH_UNIT_FAILED' | translate}}</span>
+        <span *ngSwitchCase="'locating'">{{'LNG_ADDRESS_HEALTH_UNIT_LOCATING' | translate}}</span>
+        <span *ngSwitchCase="'locationDenied'" class="gd-health-unit-search-warn">{{'LNG_ADDRESS_HEALTH_UNIT_LOCATION_DENIED' | translate}}</span>
+        <span *ngSwitchCase="'locationFailed'" class="gd-health-unit-search-warn">{{'LNG_ADDRESS_HEALTH_UNIT_LOCATION_FAILED' | translate}}</span>
+        <span *ngSwitchCase="'locationInsecure'" class="gd-health-unit-search-warn">{{'LNG_ADDRESS_HEALTH_UNIT_LOCATION_INSECURE' | translate}}</span>
+      </div>
+    </ng-container>
+
+    <!-- Selected -->
+    <div
+      *ngIf="selectedUnit; else noUnit"
+      class="gd-health-unit-search-selected">
+      <div
+        class="gd-health-unit-search-selected-icon">
+        <mat-icon>apartment</mat-icon>
+      </div>
+      <div
+        class="gd-health-unit-search-selected-info">
+        <div
+          class="gd-health-unit-search-selected-name">{{selectedUnit.name}}</div>
+        <div>CNES: {{selectedUnit.cnes}}</div>
+        <div
+          *ngIf="selectedUnit.address">{{selectedUnit.address}}{{selectedUnit.neighborhood ? ' - ' + selectedUnit.neighborhood : ''}}</div>
+        <div
+          *ngIf="distanceLabel(selectedUnit)"
+          class="gd-health-unit-search-muted">{{'LNG_ADDRESS_HEALTH_UNIT_DISTANCE' | translate:{ distance: distanceLabel(selectedUnit) } }}</div>
+      </div>
+      <button
+        *ngIf="editable"
+        type="button"
+        mat-icon-button
+        class="gd-health-unit-search-selected-remove"
+        [matTooltip]="'LNG_ADDRESS_HEALTH_UNIT_BUTTON_REMOVE' | translate"
+        (click)="clear()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <ng-template #noUnit>
+      <div
+        class="gd-health-unit-search-empty">{{'LNG_ADDRESS_HEALTH_UNIT_NONE' | translate}}</div>
+    </ng-template>
+
+    <!-- Address coordinates ( projected from the address form ) -->
+    <div
+      class="gd-health-unit-search-coordinates">
+      <ng-content></ng-content>
+      <div
+        *ngIf="editable"
+        class="gd-health-unit-search-muted">{{'LNG_ADDRESS_HEALTH_UNIT_CONFIRM_POSITION' | translate}}</div>
+    </div>
+  </div>
+
+  <!-- Map -->
+  <div
+    #mapPanel
+    class="gd-health-unit-search-card gd-health-unit-search-card-map">
+    <div
+      class="gd-health-unit-search-title">{{'LNG_ADDRESS_HEALTH_UNIT_MAP_TITLE' | translate}}</div>
+    <div
+      class="gd-health-unit-search-map-wrapper">
+      <div
+        #mapContainer
+        class="gd-health-unit-search-map"></div>
+
+      <!-- No location yet -->
+      <div
+        *ngIf="!mapVisible"
+        class="gd-health-unit-search-map-empty">{{'LNG_ADDRESS_HEALTH_UNIT_MAP_EMPTY' | translate}}</div>
+
+      <!-- Legend -->
+      <div
+        class="gd-health-unit-search-legend">
+        <span><img [src]="legendResidence" alt="" />{{'LNG_ADDRESS_HEALTH_UNIT_LEGEND_RESIDENCE' | translate}}</span>
+        <span><img [src]="legendUnit" alt="" />{{'LNG_ADDRESS_HEALTH_UNIT_LEGEND_UNITS' | translate}}</span>
+      </div>
+    </div>
+
+    <!-- Hint -->
+    <div
+      class="gd-health-unit-search-hint">
+      <mat-icon>info</mat-icon>
+      {{(editable ? 'LNG_ADDRESS_HEALTH_UNIT_MAP_HINT' : 'LNG_ADDRESS_HEALTH_UNIT_MAP_HINT_VIEW') | translate}}
+    </div>
+  </div>
+
+  <!-- Unit popup ( map overlay ) -->
+  <div
+    #popup
+    class="gd-health-unit-search-popup"
+    [class.gd-health-unit-search-popup-hidden]="!popupUnit">
+    <ng-container
+      *ngIf="popupUnit">
+      <button
+        type="button"
+        class="gd-health-unit-search-popup-close"
+        (click)="closePopup()">
+        <mat-icon>close</mat-icon>
+      </button>
+      <div
+        class="gd-health-unit-search-popup-name">{{popupUnit.name}}</div>
+      <div
+        class="gd-health-unit-search-popup-details">CNES: {{popupUnit.cnes}}{{distanceLabel(popupUnit) ? ' · ' + distanceLabel(popupUnit) : ''}}</div>
+      <button
+        *ngIf="editable && !isSelected(popupUnit)"
+        type="button"
+        mat-flat-button
+        color="primary"
+        class="gd-health-unit-search-popup-select"
+        (click)="selectPopupUnit()">
+        {{'LNG_ADDRESS_HEALTH_UNIT_BUTTON_SELECT_UNIT' | translate}}
+      </button>
+    </ng-container>
+  </div>
+</div>

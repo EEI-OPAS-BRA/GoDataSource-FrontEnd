@@ -16,6 +16,7 @@ import { IPhoneCountry, PHONE_COUNTRIES, PhoneHelper } from '../../../../shared/
  */
 export enum ImportTreatmentIssueReason {
   INVALID_DATE = 'LNG_IMPORT_TREATMENT_ISSUE_INVALID_DATE',
+  INVALID_AGE = 'LNG_IMPORT_TREATMENT_ISSUE_INVALID_AGE',
   NO_MATCH = 'LNG_IMPORT_TREATMENT_ISSUE_NO_MATCH',
   NO_MATCH_REMOVED = 'LNG_IMPORT_TREATMENT_ISSUE_NO_MATCH_REMOVED',
   DUPLICATED_KEY = 'LNG_IMPORT_TREATMENT_ISSUE_DUPLICATED_KEY',
@@ -88,6 +89,28 @@ export class ImportDataTreatmentEngine {
   }
 
   /**
+   * Age in complete years on a date ( undefined if the date of birth is after the date )
+   * - date of birth is a date only value ( midnight UTC ), the reference date uses the local day
+   */
+  static ageInYears(dob: Date, on: Date): number | undefined {
+    const year: number = on.getFullYear();
+    const month: number = on.getMonth();
+    const day: number = on.getDate();
+    let age: number = year - dob.getUTCFullYear();
+    if (
+      month < dob.getUTCMonth() || (
+        month === dob.getUTCMonth() &&
+        day < dob.getUTCDate()
+      )
+    ) {
+      age--;
+    }
+    return age < 0 ?
+      undefined :
+      age;
+  }
+
+  /**
    * Parse a date
    * - dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy ( optionally followed by hh:mm[:ss] )
    * - yyyy-mm-dd, yyyy/mm/dd, yyyymmdd and ISO dates
@@ -144,12 +167,16 @@ export class ImportDataTreatmentEngine {
     };
 
     // dd/mm/yyyy [hh:mm[:ss]]
+    // - mm/dd/yyyy only when the value can't be dd/mm ( e.g. 12/20/2026 - spreadsheets saved in english )
     let match: RegExpExecArray = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text);
     if (match) {
+      const first: number = parseInt(match[1], 10);
+      const second: number = parseInt(match[2], 10);
+      const monthFirst: boolean = second > 12 && first <= 12;
       return build(
         parseInt(match[3], 10),
-        parseInt(match[2], 10),
-        parseInt(match[1], 10),
+        monthFirst ? first : second,
+        monthFirst ? second : first,
         match[4] ? parseInt(match[4], 10) : 0,
         match[5] ? parseInt(match[5], 10) : 0,
         match[6] ? parseInt(match[6], 10) : 0
@@ -357,6 +384,20 @@ export class ImportDataTreatmentEngine {
       }
     };
 
+    // file column used by a rule
+    // - columns typed in the rules match file columns with extra spaces / other case ( e.g. "ID do CASO " )
+    const fileColumn = (name: string): string => {
+      if (
+        !name ||
+        columns.includes(name)
+      ) {
+        return name;
+      }
+      const key: string = name.replace(/\s+/g, ' ').trim().toLowerCase();
+      return columns.find((item) => item.replace(/\s+/g, ' ').trim().toLowerCase() === key) || name;
+    };
+    const columnList = (value: string): string[] => ImportDataTreatmentEngine.splitList(value).map((name) => fileColumn(name));
+
     // add a column to the list
     const addColumn = (column: string) => {
       if (
@@ -382,12 +423,13 @@ export class ImportDataTreatmentEngine {
             ImportDataTreatmentEngine.splitList(rule.value).map((item) => ImportDataTreatmentEngine.compareKey(item))
           );
           const keep: boolean = rule.filterMode !== ImportTreatmentFilterMode.REMOVE;
-          rows = rows.filter((item) => values.has(ImportDataTreatmentEngine.compareKey(item.row[rule.field])) === keep);
+          const filterColumn: string = fileColumn(rule.field);
+          rows = rows.filter((item) => values.has(ImportDataTreatmentEngine.compareKey(item.row[filterColumn])) === keep);
           break;
         }
 
         case ImportTreatmentRuleType.TEXT: {
-          const fields: string[] = ImportDataTreatmentEngine.splitList(rule.field);
+          const fields: string[] = columnList(rule.field);
           for (const item of rows) {
             for (const field of fields) {
               if (!ImportDataTreatmentEngine.isBlank(item.row[field])) {
@@ -399,7 +441,7 @@ export class ImportDataTreatmentEngine {
         }
 
         case ImportTreatmentRuleType.CONCAT: {
-          const sources: string[] = ImportDataTreatmentEngine.splitList(rule.source);
+          const sources: string[] = columnList(rule.source);
           const separator: string = rule.value === undefined || rule.value === null ? ', ' : rule.value;
           addColumn(rule.field);
           for (const item of rows) {
@@ -412,11 +454,12 @@ export class ImportDataTreatmentEngine {
         }
 
         case ImportTreatmentRuleType.CASE_ID: {
+          const sourceColumn: string = fileColumn(rule.source);
           addColumn(rule.field);
           for (const item of rows) {
             item.row[rule.field] = ImportDataTreatmentEngine.formatVisualId(
               options.caseIdMask,
-              item.row[rule.source],
+              item.row[sourceColumn],
               now
             );
           }
@@ -424,7 +467,7 @@ export class ImportDataTreatmentEngine {
         }
 
         case ImportTreatmentRuleType.PHONE: {
-          const sources: string[] = ImportDataTreatmentEngine.splitList(rule.source);
+          const sources: string[] = columnList(rule.source);
           const areaColumn: string = sources.length > 1 ? sources[0] : undefined;
           const phoneColumn: string = sources.length > 1 ? sources[1] : sources[0];
           addColumn(rule.field);
@@ -438,9 +481,10 @@ export class ImportDataTreatmentEngine {
         }
 
         case ImportTreatmentRuleType.CONDITIONAL: {
+          const sourceColumn: string = fileColumn(rule.source);
           addColumn(rule.field);
           for (const item of rows) {
-            item.row[rule.field] = ImportDataTreatmentEngine.isBlank(item.row[rule.source]) ?
+            item.row[rule.field] = ImportDataTreatmentEngine.isBlank(item.row[sourceColumn]) ?
               '' :
               (rule.value || '');
           }
@@ -448,7 +492,7 @@ export class ImportDataTreatmentEngine {
         }
 
         case ImportTreatmentRuleType.DATES: {
-          const fields: string[] = ImportDataTreatmentEngine.splitList(rule.field);
+          const fields: string[] = columnList(rule.field);
           for (const item of rows) {
             for (const field of fields) {
               const value: ImportTreatmentValue = item.row[field];
@@ -462,6 +506,28 @@ export class ImportDataTreatmentEngine {
               } else {
                 addIssue(item, rule, field, value, ImportTreatmentIssueReason.INVALID_DATE);
               }
+            }
+          }
+          break;
+        }
+
+        case ImportTreatmentRuleType.AGE: {
+          // calculated in memory ( age on the processing date )
+          const sourceColumn: string = fileColumn(rule.source);
+          addColumn(rule.field);
+          for (const item of rows) {
+            const value: ImportTreatmentValue = item.row[sourceColumn];
+            if (ImportDataTreatmentEngine.isBlank(value)) {
+              item.row[rule.field] = '';
+              continue;
+            }
+            const date: Date = ImportDataTreatmentEngine.parseDate(value);
+            const age: number = date ? ImportDataTreatmentEngine.ageInYears(date, now) : undefined;
+            if (age === undefined) {
+              item.row[rule.field] = '';
+              addIssue(item, rule, sourceColumn, value, ImportTreatmentIssueReason.INVALID_AGE);
+            } else {
+              item.row[rule.field] = age;
             }
           }
           break;
