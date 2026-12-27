@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, ViewEncapsulation } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DoCheck, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, ViewEncapsulation } from '@angular/core';
 import { Observable, of, Subject, Subscription } from 'rxjs';
 import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
 import OlMap from 'ol/Map';
@@ -51,7 +51,7 @@ type HealthUnitSearchStatus = 'idle' | 'searching' | 'done' | 'notFound' | 'muni
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AppHealthUnitSearchV2Component implements AfterViewInit, OnDestroy {
+export class AppHealthUnitSearchV2Component implements AfterViewInit, DoCheck, OnDestroy {
   // map tiles ( OpenStreetMap )
   private static readonly TILES_URL: string = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   private static readonly RESULTS_LIMIT: number = 30;
@@ -112,6 +112,8 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, OnDestroy 
   private _unitsSource: VectorSource = new VectorSource();
   private _residenceSource: VectorSource = new VectorSource();
   private _residenceFeature: Feature<Point>;
+  private _residenceDrawn: string;
+  private _residenceTimer: ReturnType<typeof setTimeout>;
   private _subscriptions: Subscription[] = [];
   private _searchSubscription: Subscription;
   private _destroyed: boolean = false;
@@ -151,10 +153,31 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, OnDestroy 
   }
 
   /**
+   * Coordinates changed outside the map ( typed or copied from the location )
+   */
+  ngDoCheck(): void {
+    if (
+      !this._map ||
+      this.residenceKey === this._residenceDrawn
+    ) {
+      return;
+    }
+
+    // wait until the user stops typing
+    this._residenceDrawn = this.residenceKey;
+    clearTimeout(this._residenceTimer);
+    this._residenceTimer = setTimeout(() => {
+      this.updateMap(true);
+      this.changeDetectorRef.markForCheck();
+    }, 600);
+  }
+
+  /**
    * Release resources
    */
   ngOnDestroy(): void {
     this._destroyed = true;
+    clearTimeout(this._residenceTimer);
     this._subscriptions.forEach((subscription) => subscription.unsubscribe());
     this._searchSubscription?.unsubscribe();
     if (this._map) {
@@ -186,6 +209,16 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, OnDestroy 
         lng: geo.lng
       } :
       undefined;
+  }
+
+  /**
+   * Residence location as text ( used to know if it changed )
+   */
+  private get residenceKey(): string {
+    const residence = this.residence;
+    return residence ?
+      `${residence.lat},${residence.lng}` :
+      '';
   }
 
   /**
@@ -642,6 +675,7 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, OnDestroy 
         lat: Math.round(lat * 1000000) / 1000000,
         lng: Math.round(lng * 1000000) / 1000000
       };
+      this._residenceDrawn = this.residenceKey;
       this.changeDetectorRef.markForCheck();
       this.changed.emit();
     });
@@ -708,6 +742,7 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, OnDestroy 
       });
 
     // residence
+    this._residenceDrawn = this.residenceKey;
     this._residenceSource.clear();
     this._residenceFeature = undefined;
     const residence = this.residence;
