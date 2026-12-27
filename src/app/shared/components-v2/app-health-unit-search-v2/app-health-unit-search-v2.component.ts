@@ -555,7 +555,13 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, OnDestroy 
       element: this.popupElement.nativeElement,
       positioning: 'bottom-center',
       offset: [0, -48],
-      stopEvent: true
+      stopEvent: true,
+      autoPan: {
+        margin: 10,
+        animation: {
+          duration: 250
+        }
+      }
     });
     this._map = new OlMap({
       target: this.mapContainer.nativeElement,
@@ -603,6 +609,9 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, OnDestroy 
       if (unit) {
         // popup with the unit & select button
         this.popupUnit = unit;
+
+        // the map moves to fit the popup, so its size must be known
+        this.changeDetectorRef.detectChanges();
         this._popupOverlay.setPosition((feature.getGeometry() as Point).getCoordinates());
       } else {
         this.popupUnit = undefined;
