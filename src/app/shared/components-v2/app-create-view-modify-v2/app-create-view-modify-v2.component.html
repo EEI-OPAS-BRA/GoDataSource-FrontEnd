@@ -1274,17 +1274,21 @@
                       *ngIf="!input.healthUnitSearch"
                       [ngTemplateOutlet]="addressCoordinates"></ng-container>
 
+                    <!-- Health unit fields, sent by every address form so that saving never drops them -->
+                    <input
+                      type="hidden"
+                      [(ngModel)]="input.value.get(parentItemIndex).healthUnitCnes"
+                      name="healthUnitCnes"
+                      [disabled]="parentInput?.readonly || input.readonly" />
+                    <input
+                      type="hidden"
+                      [(ngModel)]="input.value.get(parentItemIndex).healthUnitName"
+                      name="healthUnitName"
+                      [disabled]="parentInput?.readonly || input.readonly" />
+
                     <!-- Health unit responsible for the follow-up ( CNES ) -->
                     <ng-container
                       *ngIf="input.healthUnitSearch">
-                      <input
-                        type="hidden"
-                        [(ngModel)]="input.value.get(parentItemIndex).healthUnitCnes"
-                        name="healthUnitCnes" />
-                      <input
-                        type="hidden"
-                        [(ngModel)]="input.value.get(parentItemIndex).healthUnitName"
-                        name="healthUnitName" />
                       <app-health-unit-search-v2
                         [address]="input.value.get(parentItemIndex)"
                         [viewOnly]="isView"
