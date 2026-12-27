@@ -1215,58 +1215,85 @@
                       [required]="isView ? undefined : ((input.visibleMandatoryChild?.mandatory && input.visibleMandatoryChild?.mandatory('bairro')) || (parentInput && parentInput.visibleMandatoryChild?.mandatory && parentInput.visibleMandatoryChild?.mandatory('bairro')))"
                       (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-input-v2>
 
-                    <!-- Lat & Lng -->
-                    <div
-                      *ngIf="(input.visibleMandatoryChild?.visible && input.visibleMandatoryChild.visible('geoLocation')) || (parentInput && parentInput.visibleMandatoryChild?.visible && parentInput.visibleMandatoryChild.visible('geoLocation'))"
-                      fxLayout="row wrap" fxLayout.xs="column" fxLayoutGap="1.6rem" fxLayoutGap.xs="0"
-                      ngModelGroup="geoLocation"
-                      class="gd-create-view-modify-bottom-section-content-input-coordinates">
+                    <!-- Coordinates ( inside the health unit card when it is shown ) -->
+                    <ng-template #addressCoordinates>
+                      <!-- Lat & Lng -->
+                      <div
+                        *ngIf="(input.visibleMandatoryChild?.visible && input.visibleMandatoryChild.visible('geoLocation')) || (parentInput && parentInput.visibleMandatoryChild?.visible && parentInput.visibleMandatoryChild.visible('geoLocation'))"
+                        fxLayout="row wrap" fxLayout.xs="column" fxLayoutGap="1.6rem" fxLayoutGap.xs="0"
+                        ngModelGroup="geoLocation"
+                        class="gd-create-view-modify-bottom-section-content-input-coordinates">
 
-                      <!-- Lat -->
-                      <app-form-number-v2
-                        fxFlex="calc(50% - 0.8rem)" fxFlex.xs="100%"
-                        [(ngModel)]="input.value.get(parentItemIndex).geoLocation.lat"
-                        name="lat"
-                        placeholder="LNG_ADDRESS_FIELD_LABEL_GEOLOCATION_LAT"
-                        tooltip="LNG_ADDRESS_FIELD_LABEL_GEOLOCATION_LAT_DESCRIPTION"
+                        <!-- Lat -->
+                        <app-form-number-v2
+                          fxFlex="calc(50% - 0.8rem)" fxFlex.xs="100%"
+                          [(ngModel)]="input.value.get(parentItemIndex).geoLocation.lat"
+                          name="lat"
+                          placeholder="LNG_ADDRESS_FIELD_LABEL_GEOLOCATION_LAT"
+                          tooltip="LNG_ADDRESS_FIELD_LABEL_GEOLOCATION_LAT_DESCRIPTION"
+                          [viewOnly]="isView"
+                          [disabled]="parentInput?.readonly || input.readonly"
+                          [required]="!isView && input.value.get(parentItemIndex).geoLocation.lng"
+                          app-min-max-validator
+                          [min]="-90"
+                          [minNumber]="-90"
+                          [max]="90"
+                          [maxNumber]="90"
+                          (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-number-v2>
+
+                        <!-- Lng -->
+                        <app-form-number-v2
+                          fxFlex="calc(50% - 0.8rem)" fxFlex.xs="100%"
+                          [(ngModel)]="input.value.get(parentItemIndex).geoLocation.lng"
+                          name="lng"
+                          placeholder="LNG_ADDRESS_FIELD_LABEL_GEOLOCATION_LNG"
+                          tooltip="LNG_ADDRESS_FIELD_LABEL_GEOLOCATION_LNG_DESCRIPTION"
+                          [viewOnly]="isView"
+                          [disabled]="parentInput?.readonly || input.readonly"
+                          [required]="!isView && input.value.get(parentItemIndex).geoLocation.lat"
+                          app-min-max-validator
+                          [min]="-180"
+                          [minNumber]="-180"
+                          [max]="180"
+                          [maxNumber]="180"
+                          (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-number-v2>
+
+                      </div>
+
+                      <!-- Geo location accurate -->
+                      <app-form-toggle-checkbox-v2
+                        *ngIf="(input.visibleMandatoryChild?.visible && input.visibleMandatoryChild.visible('geoLocationAccurate')) || (parentInput && parentInput.visibleMandatoryChild?.visible && parentInput.visibleMandatoryChild.visible('geoLocationAccurate'))"
+                        [(ngModel)]="input.value.get(parentItemIndex).geoLocationAccurate"
+                        name="geoLocationAccurate"
+                        placeholder="LNG_ADDRESS_FIELD_LABEL_MANUAL_COORDINATES"
                         [viewOnly]="isView"
                         [disabled]="parentInput?.readonly || input.readonly"
-                        [required]="!isView && input.value.get(parentItemIndex).geoLocation.lng"
-                        app-min-max-validator
-                        [min]="-90"
-                        [minNumber]="-90"
-                        [max]="90"
-                        [maxNumber]="90"
-                        (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-number-v2>
+                        (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-toggle-checkbox-v2>
+                    </ng-template>
+                    <ng-container
+                      *ngIf="!input.healthUnitSearch"
+                      [ngTemplateOutlet]="addressCoordinates"></ng-container>
 
-                      <!-- Lng -->
-                      <app-form-number-v2
-                        fxFlex="calc(50% - 0.8rem)" fxFlex.xs="100%"
-                        [(ngModel)]="input.value.get(parentItemIndex).geoLocation.lng"
-                        name="lng"
-                        placeholder="LNG_ADDRESS_FIELD_LABEL_GEOLOCATION_LNG"
-                        tooltip="LNG_ADDRESS_FIELD_LABEL_GEOLOCATION_LNG_DESCRIPTION"
+                    <!-- Health unit responsible for the follow-up ( CNES ) -->
+                    <ng-container
+                      *ngIf="input.healthUnitSearch">
+                      <input
+                        type="hidden"
+                        [(ngModel)]="input.value.get(parentItemIndex).healthUnitCnes"
+                        name="healthUnitCnes" />
+                      <input
+                        type="hidden"
+                        [(ngModel)]="input.value.get(parentItemIndex).healthUnitName"
+                        name="healthUnitName" />
+                      <app-health-unit-search-v2
+                        [address]="input.value.get(parentItemIndex)"
                         [viewOnly]="isView"
                         [disabled]="parentInput?.readonly || input.readonly"
-                        [required]="!isView && input.value.get(parentItemIndex).geoLocation.lat"
-                        app-min-max-validator
-                        [min]="-180"
-                        [minNumber]="-180"
-                        [max]="180"
-                        [maxNumber]="180"
-                        (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-number-v2>
-
-                    </div>
-
-                    <!-- Geo location accurate -->
-                    <app-form-toggle-checkbox-v2
-                      *ngIf="(input.visibleMandatoryChild?.visible && input.visibleMandatoryChild.visible('geoLocationAccurate')) || (parentInput && parentInput.visibleMandatoryChild?.visible && parentInput.visibleMandatoryChild.visible('geoLocationAccurate'))"
-                      [(ngModel)]="input.value.get(parentItemIndex).geoLocationAccurate"
-                      name="geoLocationAccurate"
-                      placeholder="LNG_ADDRESS_FIELD_LABEL_MANUAL_COORDINATES"
-                      [viewOnly]="isView"
-                      [disabled]="parentInput?.readonly || input.readonly"
-                      (ngModelChange)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined"></app-form-toggle-checkbox-v2>
+                        (changed)="parentName ? markArrayItemsAsDirty(form, parentName) : undefined; detectChanges()">
+                        <ng-container
+                          [ngTemplateOutlet]="addressCoordinates"></ng-container>
+                      </app-health-unit-search-v2>
+                    </ng-container>
 
                   </div>
 
