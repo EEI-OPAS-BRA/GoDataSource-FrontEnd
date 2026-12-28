@@ -71,7 +71,8 @@ const routes: Routes = [
         PERMISSION.USER_CREATE
       ],
       action: CreateViewModifyV2Action.CREATE,
-      outbreakIncludeDeleted: true
+      outbreakIncludeDeleted: true,
+      teamOnlyVisible: true
     },
     canDeactivate: [
       PageChangeConfirmationGuard

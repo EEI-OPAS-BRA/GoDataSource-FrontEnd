@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { ActivatedRouteSnapshot } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { ToastV2Service } from '../../helper/toast-v2.service';
@@ -21,9 +22,15 @@ export class TeamDataResolver implements IMapResolverV2<TeamModel> {
   /**
    * Retrieve data
    */
-  resolve(): Observable<IResolverV2ResponseModel<TeamModel>> {
+  resolve(route: ActivatedRouteSnapshot): Observable<IResolverV2ResponseModel<TeamModel>> {
+    // pages where a team is assigned offer only the ones that the user can access, even without the 'team_list' permission
+    const onlyVisible: boolean = !!route.data?.teamOnlyVisible;
+
     // user doesn't have rights ?
-    if (!TeamModel.canList(this.authDataService.getAuthenticatedUser())) {
+    if (
+      !onlyVisible &&
+      !TeamModel.canList(this.authDataService.getAuthenticatedUser())
+    ) {
       return of({
         list: [],
         map: {},
@@ -34,7 +41,7 @@ export class TeamDataResolver implements IMapResolverV2<TeamModel> {
     // retrieve teams
     // IMPORTANT: no need to specify fields or sort rules since this is done automatically by API for teams/for-filters endpoint
     return this.teamDataService
-      .getTeamsListForFilters()
+      .getTeamsListForFilters(undefined, onlyVisible)
       .pipe(
         map((data) => {
           // construct map

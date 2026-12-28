@@ -27,13 +27,18 @@ export class TeamDataService {
   }
 
   /**
-   * Retrieve the list of all teams with limited information
+   * Retrieve the list of teams with limited information
+   * @param onlyVisible Retrieve only the teams that the current user can access, instead of all of them
    */
-  getTeamsListForFilters(queryBuilder: RequestQueryBuilder = new RequestQueryBuilder()): Observable<TeamModel[]> {
+  getTeamsListForFilters(
+    queryBuilder: RequestQueryBuilder = new RequestQueryBuilder(),
+    onlyVisible: boolean = false
+  ): Observable<TeamModel[]> {
     return this.modelHelper.mapObservableListToModel(
       this.http.post(
         'teams/for-filters', {
-          where: queryBuilder.filter.generateCondition()
+          where: queryBuilder.filter.generateCondition(),
+          onlyVisible
         }
       ),
       TeamModel
