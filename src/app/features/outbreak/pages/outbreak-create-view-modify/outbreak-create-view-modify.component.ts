@@ -756,6 +756,17 @@ export class OutbreakCreateViewModifyComponent extends CreateViewModifyComponent
               }
             }, {
               type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
+              name: 'preventVaccineDocumentDeletion',
+              placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_PREVENT_VACCINE_DOCUMENT_DELETION',
+              description: () => 'LNG_OUTBREAK_FIELD_LABEL_PREVENT_VACCINE_DOCUMENT_DELETION_DESCRIPTION',
+              value: {
+                get: () => this.itemData.preventVaccineDocumentDeletion,
+                set: (value) => {
+                  this.itemData.preventVaccineDocumentDeletion = value;
+                }
+              }
+            }, {
+              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
               name: 'enablePostalCode',
               placeholder: () => 'LNG_OUTBREAK_FIELD_LABEL_ENABLE_POSTAL_CODE',
               description: () => 'LNG_OUTBREAK_FIELD_LABEL_ENABLE_POSTAL_CODE_DESCRIPTION',
