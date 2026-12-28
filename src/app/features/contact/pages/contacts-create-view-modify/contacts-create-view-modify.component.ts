@@ -576,6 +576,7 @@ export class ContactsCreateViewModifyComponent extends CreateViewModifyComponent
    */
   private initializeTabsEpidemiology(): ICreateViewModifyV2Tab {
     return this.personAndRelatedHelperService.contact.generateTabsEpidemiology(this.selectedOutbreak, {
+      selectedOutbreak: this.selectedOutbreak,
       isCreate: this.isCreate,
       itemData: this.itemData,
       options: {

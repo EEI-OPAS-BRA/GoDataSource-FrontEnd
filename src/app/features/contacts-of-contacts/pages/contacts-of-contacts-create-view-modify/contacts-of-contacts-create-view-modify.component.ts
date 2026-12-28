@@ -443,6 +443,7 @@ export class ContactsOfContactsCreateViewModifyComponent extends CreateViewModif
    */
   private initializeTabsEpidemiology(): ICreateViewModifyV2Tab {
     return this.personAndRelatedHelperService.contactOfContact.generateTabsEpidemiology(this.selectedOutbreak, {
+      selectedOutbreak: this.selectedOutbreak,
       isCreate: this.isCreate,
       itemData: this.itemData,
       options: {

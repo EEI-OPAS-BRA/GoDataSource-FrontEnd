@@ -69,6 +69,7 @@ export class ContactHelperModel {
   ): ICreateViewModifyV2Tab {
     // addresses the outbreak can forbid deleting: the ones already saved or, on create, the block the form starts with
     const lockedAddresses: Set<AddressModel> = new Set(data.isCreate ? [] : (data.itemData.addresses || []));
+    const savedDocuments: Set<DocumentModel> = new Set(data.isCreate ? [] : (data.itemData.documents || []));
 
     // create tab
     const tab: ICreateViewModifyV2Tab = this.parent.createViewModify.tabFilter(
@@ -362,7 +363,12 @@ export class ContactHelperModel {
                 },
                 remove: {
                   label: 'LNG_COMMON_BUTTON_DELETE',
-                  confirmLabel: 'LNG_DIALOG_CONFIRM_DELETE_DOCUMENT'
+                  confirmLabel: 'LNG_DIALOG_CONFIRM_DELETE_DOCUMENT',
+                  // the outbreak can forbid removing saved documents
+                  visible: this.parent.createViewModify.removeVisibleWithDeletionLock(
+                    data.selectedOutbreak?.preventVaccineDocumentDeletion,
+                    savedDocuments
+                  )
                 },
                 input: {
                   type: CreateViewModifyV2TabInputType.DOCUMENT,
@@ -448,7 +454,7 @@ export class ContactHelperModel {
                   label: 'LNG_COMMON_BUTTON_DELETE',
                   confirmLabel: 'LNG_DIALOG_CONFIRM_DELETE_ADDRESS',
                   // the outbreak can forbid removing addresses
-                  visible: AddressModel.removeVisibleWithDeletionLock(
+                  visible: this.parent.createViewModify.removeVisibleWithDeletionLock(
                     data.selectedOutbreak?.preventAddressDeletion,
                     lockedAddresses
                   )
@@ -499,6 +505,7 @@ export class ContactHelperModel {
   generateTabsEpidemiology(
     useToFilterOutbreak: OutbreakModel,
     data: {
+      selectedOutbreak: OutbreakModel,
       isCreate: boolean,
       itemData: ContactModel,
       options: {
@@ -513,6 +520,7 @@ export class ContactHelperModel {
   ): ICreateViewModifyV2Tab {
     // today
     const today: Moment = LocalizationHelper.today();
+    const savedVaccines: Set<VaccineModel> = new Set(data.isCreate ? [] : (data.itemData.vaccinesReceived || []));
 
     // finished
     const tab: ICreateViewModifyV2Tab = this.parent.createViewModify.tabFilter(
@@ -684,7 +692,12 @@ export class ContactHelperModel {
                 },
                 remove: {
                   label: 'LNG_COMMON_BUTTON_DELETE',
-                  confirmLabel: 'LNG_DIALOG_CONFIRM_DELETE_VACCINE'
+                  confirmLabel: 'LNG_DIALOG_CONFIRM_DELETE_VACCINE',
+                  // the outbreak can forbid removing saved vaccines
+                  visible: this.parent.createViewModify.removeVisibleWithDeletionLock(
+                    data.selectedOutbreak?.preventVaccineDocumentDeletion,
+                    savedVaccines
+                  )
                 },
                 input: {
                   type: CreateViewModifyV2TabInputType.VACCINE,

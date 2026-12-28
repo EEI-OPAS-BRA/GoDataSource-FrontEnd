@@ -589,6 +589,17 @@ export class CreateViewModifyHelperModel {
   }
 
   /**
+   * Remove button visibility for a list whose locked items the outbreak forbids deleting
+   */
+  removeVisibleWithDeletionLock<T>(
+    preventDeletion: boolean,
+    lockedItems: Set<T>
+  ): (list: { items: T[] }, index: number) => boolean {
+    return (list, index) => !preventDeletion ||
+      !lockedItems.has(list.items[index]);
+  }
+
+  /**
    * Show the postal code on the addresses and fill in the address from it only when the outbreak allows it
    */
   private applyOutbreakPostalCode(
