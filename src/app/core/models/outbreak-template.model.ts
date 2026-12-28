@@ -39,6 +39,7 @@ export class OutbreakTemplateModel
   isContactLabResultsActive: boolean;
   isContactsOfContactsActive: boolean;
   applyGeographicRestrictions: boolean;
+  requireTeamOnUserCreation: boolean;
   checkLastContactDateAgainstDateOnSet: boolean;
   disableModifyingLegacyQuestionnaire: boolean;
 
@@ -113,6 +114,7 @@ export class OutbreakTemplateModel
     this.isContactLabResultsActive = _.get(data, 'isContactLabResultsActive', false);
     this.isContactsOfContactsActive = _.get(data, 'isContactsOfContactsActive', false);
     this.applyGeographicRestrictions = _.get(data, 'applyGeographicRestrictions', false);
+    this.requireTeamOnUserCreation = _.get(data, 'requireTeamOnUserCreation', false);
     this.checkLastContactDateAgainstDateOnSet = _.get(data, 'checkLastContactDateAgainstDateOnSet', false);
     this.disableModifyingLegacyQuestionnaire = _.get(data, 'disableModifyingLegacyQuestionnaire', false);
     this.allowCasesFollowUp = _.get(data, 'allowCasesFollowUp', false);

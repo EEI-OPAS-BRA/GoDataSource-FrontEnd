@@ -388,6 +388,17 @@ export class OutbreakTemplateCreateViewModifyComponent extends CreateViewModifyC
               }
             }, {
               type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
+              name: 'requireTeamOnUserCreation',
+              placeholder: () => 'LNG_OUTBREAK_TEMPLATE_FIELD_LABEL_REQUIRE_TEAM_ON_USER_CREATION',
+              description: () => 'LNG_OUTBREAK_TEMPLATE_FIELD_LABEL_REQUIRE_TEAM_ON_USER_CREATION_DESCRIPTION',
+              value: {
+                get: () => this.itemData.requireTeamOnUserCreation,
+                set: (value) => {
+                  this.itemData.requireTeamOnUserCreation = value;
+                }
+              }
+            }, {
+              type: CreateViewModifyV2TabInputType.TOGGLE_CHECKBOX,
               name: 'isContactLabResultsActive',
               placeholder: () => 'LNG_OUTBREAK_TEMPLATE_FIELD_IS_CONTACT_LAB_RESULTS_ACTIVE',
               description: () => 'LNG_OUTBREAK_TEMPLATE_FIELD_IS_CONTACT_LAB_RESULTS_ACTIVE_DESCRIPTION',
