@@ -298,6 +298,31 @@ app-health-unit-search-v2 {
     text-align: center;
   }
 
+  .gd-health-unit-search-map-request {
+    align-items: center;
+    color: var(--gd-text);
+    display: flex;
+    flex-direction: column;
+    font-size: 1.3rem;
+    gap: 1.2rem;
+    inset: 0;
+    justify-content: center;
+    padding: 2rem;
+    position: absolute;
+    text-align: center;
+
+    button {
+      background: var(--gd-background);
+      border-color: rgba(var(--gd-secondary-rgb), 0.8);
+      color: var(--gd-primary-alt);
+      height: 4rem;
+
+      .mat-icon {
+        margin-right: 0.6rem;
+      }
+    }
+  }
+
   .gd-health-unit-search-legend {
     background: var(--gd-background);
     border-radius: 0.4rem;

@@ -200,6 +200,8 @@ export const PortuguesePtLang = {
     'LNG_ADDRESS_HEALTH_UNIT_BUTTON_SELECT_UNIT': 'Selecionar unidade',
     'LNG_ADDRESS_HEALTH_UNIT_CONFIRM_POSITION': 'Confirme a posição do imóvel no mapa.',
     'LNG_ADDRESS_HEALTH_UNIT_MAP_EMPTY': 'Informe as coordenadas ou busque as unidades para ver o mapa',
+    'LNG_ADDRESS_HEALTH_UNIT_BUTTON_SHOW_MAP': 'Mostrar mapa',
+    'LNG_ADDRESS_HEALTH_UNIT_MAP_NOTICE': 'O mapa vem do OpenStreetMap. Ao abri-lo, a região mostrada é enviada a esse serviço.',
     'LNG_ADDRESS_HEALTH_UNIT_MAP_HINT_VIEW': 'Localização da residência e da unidade responsável pelo acompanhamento.',
     'LNG_ADDRESS_HEALTH_UNIT_SEARCH_PLACEHOLDER': 'Buscar por nome, CNES ou CEP',
     'LNG_ADDRESS_HEALTH_UNIT_SEARCHING': 'Buscando unidades no CNES...',

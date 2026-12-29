@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DoCheck, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DoCheck, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, ViewEncapsulation } from '@angular/core';
 import { Observable, of, Subject, Subscription } from 'rxjs';
 import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
 import OlMap from 'ol/Map';
@@ -51,11 +51,14 @@ type HealthUnitSearchStatus = 'idle' | 'searching' | 'done' | 'notFound' | 'muni
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AppHealthUnitSearchV2Component implements AfterViewInit, DoCheck, OnDestroy {
+export class AppHealthUnitSearchV2Component implements DoCheck, OnDestroy {
   // map tiles ( OpenStreetMap )
   private static readonly TILES_URL: string = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   private static readonly RESULTS_LIMIT: number = 30;
   private static readonly SEARCH_MIN_LENGTH: number = 3;
+
+  // addresses where the user asked for the map ( rows are reused by index, so it can't be kept per component )
+  private static readonly MAP_REQUESTED: WeakSet<AddressModel> = new WeakSet<AddressModel>();
 
   // marker colors
   static readonly COLOR_UNIT: string = '#1F6FD1';
@@ -77,6 +80,11 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, DoCheck, O
     this.units = [];
     this.total = 0;
     this.status = 'idle';
+    if (this.mapShown) {
+      this.initMap();
+    } else {
+      this.destroyMap();
+    }
     this.loadSelected();
   }
   get address(): AddressModel {
@@ -146,13 +154,6 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, DoCheck, O
   }
 
   /**
-   * View initialized
-   */
-  ngAfterViewInit(): void {
-    this.initMap();
-  }
-
-  /**
    * Coordinates changed outside the map ( typed or copied from the location )
    */
   ngDoCheck(): void {
@@ -180,10 +181,7 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, DoCheck, O
     clearTimeout(this._residenceTimer);
     this._subscriptions.forEach((subscription) => subscription.unsubscribe());
     this._searchSubscription?.unsubscribe();
-    if (this._map) {
-      this._map.setTarget(undefined);
-      this._map = undefined;
-    }
+    this.destroyMap();
   }
 
   /**
@@ -222,7 +220,27 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, DoCheck, O
   }
 
   /**
-   * Map visible ?
+   * Map requested by the user for this address ? ( tiles come from an external service )
+   */
+  get mapShown(): boolean {
+    return !!this.address &&
+      AppHealthUnitSearchV2Component.MAP_REQUESTED.has(this.address);
+  }
+
+  /**
+   * Show the map of this address
+   */
+  showMap(): void {
+    if (!this.address) {
+      return;
+    }
+    AppHealthUnitSearchV2Component.MAP_REQUESTED.add(this.address);
+    this.initMap();
+    this.changeDetectorRef.markForCheck();
+  }
+
+  /**
+   * Something to show on the map ?
    */
   get mapVisible(): boolean {
     return !!this.residence ||
@@ -358,6 +376,7 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, DoCheck, O
    * Select on the map: show units near the person & go to the map
    */
   selectOnMap(): void {
+    this.showMap();
     if (
       !this.units.length &&
       (this.residence || this.address?.postalCode)
@@ -683,6 +702,18 @@ export class AppHealthUnitSearchV2Component implements AfterViewInit, DoCheck, O
 
     // draw
     this.updateMap(true);
+  }
+
+  /**
+   * Remove map
+   */
+  private destroyMap(): void {
+    if (!this._map) {
+      return;
+    }
+    this.popupUnit = undefined;
+    this._map.setTarget(undefined);
+    this._map = undefined;
   }
 
   /**

@@ -142,13 +142,28 @@
         #mapContainer
         class="gd-health-unit-search-map"></div>
 
+      <!-- Map not requested yet -->
+      <div
+        *ngIf="!mapShown && (editable || mapVisible)"
+        class="gd-health-unit-search-map-request">
+        <button
+          type="button"
+          mat-stroked-button
+          (click)="showMap()">
+          <mat-icon>map</mat-icon>
+          {{'LNG_ADDRESS_HEALTH_UNIT_BUTTON_SHOW_MAP' | translate}}
+        </button>
+        <div>{{'LNG_ADDRESS_HEALTH_UNIT_MAP_NOTICE' | translate}}</div>
+      </div>
+
       <!-- No location yet -->
       <div
-        *ngIf="!mapVisible"
+        *ngIf="!mapVisible && (mapShown || !editable)"
         class="gd-health-unit-search-map-empty">{{'LNG_ADDRESS_HEALTH_UNIT_MAP_EMPTY' | translate}}</div>
 
       <!-- Legend -->
       <div
+        *ngIf="mapShown"
         class="gd-health-unit-search-legend">
         <span><img [src]="legendResidence" alt="" />{{'LNG_ADDRESS_HEALTH_UNIT_LEGEND_RESIDENCE' | translate}}</span>
         <span><img [src]="legendUnit" alt="" />{{'LNG_ADDRESS_HEALTH_UNIT_LEGEND_UNITS' | translate}}</span>
@@ -157,6 +172,7 @@
 
     <!-- Hint -->
     <div
+      *ngIf="mapShown"
       class="gd-health-unit-search-hint">
       <mat-icon>info</mat-icon>
       {{(editable ? 'LNG_ADDRESS_HEALTH_UNIT_MAP_HINT' : 'LNG_ADDRESS_HEALTH_UNIT_MAP_HINT_VIEW') | translate}}
