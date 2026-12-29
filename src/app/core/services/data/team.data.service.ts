@@ -18,27 +18,29 @@ export class TeamDataService {
   /**
    * Retrieve the list of Teams
    */
-  getTeamsList(
-    queryBuilder: RequestQueryBuilder = new RequestQueryBuilder(),
-    usePost?: boolean
-  ): Observable<TeamModel[]> {
-    // use post
-    if (usePost) {
-      const filter = queryBuilder.buildQuery(false);
-      return this.modelHelper.mapObservableListToModel(
-        this.http.post(
-          'teams/filter', {
-            filter
-          }
-        ),
-        TeamModel
-      );
-    }
-
-    // default
+  getTeamsList(queryBuilder: RequestQueryBuilder = new RequestQueryBuilder()): Observable<TeamModel[]> {
     const filter = queryBuilder.buildQuery();
     return this.modelHelper.mapObservableListToModel(
       this.http.get(`teams?filter=${filter}`),
+      TeamModel
+    );
+  }
+
+  /**
+   * Retrieve the list of teams with limited information
+   * @param onlyVisible Retrieve only the teams that the current user can access, instead of all of them
+   */
+  getTeamsListForFilters(
+    queryBuilder: RequestQueryBuilder = new RequestQueryBuilder(),
+    onlyVisible: boolean = false
+  ): Observable<TeamModel[]> {
+    return this.modelHelper.mapObservableListToModel(
+      this.http.post(
+        'teams/for-filters', {
+          where: queryBuilder.filter.generateCondition(),
+          onlyVisible
+        }
+      ),
       TeamModel
     );
   }

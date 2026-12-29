@@ -376,10 +376,6 @@ export class TeamCreateViewModifyComponent extends CreateViewModifyComponent<Tea
     ) => {
       // check if there are existing teams in the same locations
       const qb = new RequestQueryBuilder();
-      qb.fields(
-        'id',
-        'name'
-      );
       qb.filter.where({
         locationIds: {
           'inq': this.itemData.locationIds
@@ -397,10 +393,7 @@ export class TeamCreateViewModifyComponent extends CreateViewModifyComponent<Tea
 
       // check
       this.teamDataService
-        .getTeamsList(
-          qb,
-          true
-        )
+        .getTeamsListForFilters(qb)
         .pipe(
           catchError((err) => {
             // show error
@@ -561,11 +554,6 @@ export class TeamCreateViewModifyComponent extends CreateViewModifyComponent<Tea
 
     // construct query
     const qb = new RequestQueryBuilder();
-    qb.fields(
-      'id',
-      'name',
-      'userIds'
-    );
     qb.filter.where({
       userIds: {
         inq: this.itemData.userIds
@@ -597,10 +585,7 @@ export class TeamCreateViewModifyComponent extends CreateViewModifyComponent<Tea
 
     // check
     this._previousCheckForMultipleTeams = this.teamDataService
-      .getTeamsList(
-        qb,
-        true
-      )
+      .getTeamsListForFilters(qb)
       .pipe(
         // should be the last pipe
         takeUntil(this.destroyed$)

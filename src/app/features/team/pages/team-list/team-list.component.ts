@@ -27,6 +27,7 @@ import {
 import { ILabelValuePairModel } from '../../../../shared/forms-v2/core/label-value-pair.model';
 import { I18nService } from '../../../../core/services/helper/i18n.service';
 import * as momentOriginal from 'moment/moment';
+import { AppMessages } from '../../../../core/enums/app-messages.enum';
 
 @Component({
   selector: 'app-team-list',
@@ -70,6 +71,9 @@ export class TeamListComponent extends ListComponent<TeamModel, IV2Column> imple
   ngOnDestroy() {
     // release parent resources
     super.onDestroy();
+
+    // remove global notifications
+    this.toastV2Service.hide(AppMessages.APP_MESSAGE_CURRENT_USER_WITHOUT_TEAM);
   }
 
   /**
@@ -676,6 +680,7 @@ export class TeamListComponent extends ListComponent<TeamModel, IV2Column> imple
   refreshListCount(applyHasMoreLimit?: boolean) {
     // reset
     this.pageCount = undefined;
+    this.toastV2Service.hide(AppMessages.APP_MESSAGE_CURRENT_USER_WITHOUT_TEAM);
 
     // set apply value
     if (applyHasMoreLimit !== undefined) {
@@ -710,6 +715,31 @@ export class TeamListComponent extends ListComponent<TeamModel, IV2Column> imple
       )
       .subscribe((response) => {
         this.pageCount = response;
+
+        // nothing to explain ?
+        if (
+          response.count > 0 ||
+          this.filtersApplied
+        ) {
+          return;
+        }
+
+        // there are teams, but a user that is not in one can't access them
+        this.teamDataService
+          .getTeamsListForFilters()
+          .pipe(
+            // should be the last pipe
+            takeUntil(this.destroyed$)
+          )
+          .subscribe((teams) => {
+            if (teams.length > 0) {
+              this.toastV2Service.notice(
+                'LNG_API_ERROR_CODE_CURRENT_USER_WITHOUT_TEAM',
+                undefined,
+                AppMessages.APP_MESSAGE_CURRENT_USER_WITHOUT_TEAM
+              );
+            }
+          });
       });
   }
 

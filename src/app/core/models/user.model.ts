@@ -358,6 +358,8 @@ export class UserModel
   languageId: string;
   roleIds: string[];
   roles: UserRoleModel[] = [];
+  // sent only on create, since members are kept in the team
+  teamIds: string[];
   disregardGeographicRestrictions: boolean;
   lastLogin: string | Moment;
 
