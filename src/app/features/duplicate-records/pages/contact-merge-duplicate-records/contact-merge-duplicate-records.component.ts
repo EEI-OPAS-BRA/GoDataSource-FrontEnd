@@ -367,6 +367,7 @@ export class ContactMergeDuplicateRecordsComponent extends CreateViewModifyCompo
                 address.postalCode,
                 address.emailAddress,
                 address.phoneNumber,
+                address.healthUnitCnes,
                 address.geoLocation?.lat,
                 address.geoLocation?.lng
               ].map((e) => e ? e.toString().trim() : e)

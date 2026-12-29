@@ -264,6 +264,7 @@ export class ContactOfContactMergeDuplicateComponent extends CreateViewModifyCom
                 address.postalCode,
                 address.emailAddress,
                 address.phoneNumber,
+                address.healthUnitCnes,
                 address.geoLocation?.lat,
                 address.geoLocation?.lng
               ].map((e) => e ? e.toString().trim() : e)
