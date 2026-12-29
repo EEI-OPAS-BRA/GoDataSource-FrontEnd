@@ -38,6 +38,8 @@ export class FollowUpModel
 
   alerted: boolean = false;
 
+  discardedCase: boolean;
+
   fillLocation: FillLocationModel;
 
   responsibleUserId: string;
@@ -47,6 +49,19 @@ export class FollowUpModel
 
   // used by ui
   uiStatusForms: SafeHtml;
+
+  /**
+   * Value of the discardedCaseFollowUps flag for a Yes / No / All filter on discarded case
+   */
+  static discardedCaseFollowUpsFlag(discardedCase: boolean | ''): 'hide' | 'only' | 'show' {
+    if (discardedCase === false) {
+      return 'hide';
+    }
+
+    return discardedCase === true ?
+      'only' :
+      'show';
+  }
 
   /**
    * Static Permissions - IPermissionBasic
@@ -138,6 +153,7 @@ export class FollowUpModel
     }
 
     this.createdAs = _.get(data, 'createdAs', 'LNG_REFERENCE_DATA_CATEGORY_PERSON_TYPE_CONTACT');
+    this.discardedCase = _.get(data, 'discardedCase', false);
   }
 
   /**
