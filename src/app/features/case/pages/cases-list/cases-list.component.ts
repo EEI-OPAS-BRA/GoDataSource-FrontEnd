@@ -56,6 +56,11 @@ import { WhatsappChatService } from '../../../../core/services/helper/whatsapp-c
   templateUrl: './cases-list.component.html'
 })
 export class CasesListComponent extends ListComponent<CaseModel, IV2ColumnToVisibleMandatoryConf> implements OnDestroy {
+  private static readonly NOT_A_CASE_CONDITIONS = {
+    true: { classification: { eq: Constants.CASE_CLASSIFICATION.NOT_A_CASE } },
+    false: { classification: { neq: Constants.CASE_CLASSIFICATION.NOT_A_CASE } }
+  };
+
   // case fields
   private caseFields: ILabelValuePairModel[] = [
     { label: 'LNG_CASE_FIELD_LABEL_ID', value: 'id' },
@@ -2610,8 +2615,15 @@ export class CasesListComponent extends ListComponent<CaseModel, IV2ColumnToVisi
                         validators: {
                           required: () => true
                         }
-                      }
+                      },
+                      this.personAndRelatedHelperService.followUp.discardedCaseFollowUpsExportInput(this.notACaseFilter)
                     ]
+                  },
+                  formDataPrefilter: (formData, qb) => {
+                    // the dialog choice replaces the list "Not a case" filter for this export
+                    qb.filter.removeExactCondition(CasesListComponent.NOT_A_CASE_CONDITIONS.true, false);
+                    qb.filter.removeExactCondition(CasesListComponent.NOT_A_CASE_CONDITIONS.false, false);
+                    this.personAndRelatedHelperService.followUp.discardedCaseFollowUpsExportPrefilter(formData, qb);
                   }
                 }
               });
@@ -3383,8 +3395,8 @@ export class CasesListComponent extends ListComponent<CaseModel, IV2ColumnToVisi
    */
   private addClassificationConditions() {
     // create classification condition
-    const trueCondition = { classification: { eq: Constants.CASE_CLASSIFICATION.NOT_A_CASE } };
-    const falseCondition = { classification: { neq: Constants.CASE_CLASSIFICATION.NOT_A_CASE } };
+    const trueCondition = CasesListComponent.NOT_A_CASE_CONDITIONS.true;
+    const falseCondition = CasesListComponent.NOT_A_CASE_CONDITIONS.false;
 
     // remove existing filter
     this.queryBuilder.filter.removeExactCondition(trueCondition);
