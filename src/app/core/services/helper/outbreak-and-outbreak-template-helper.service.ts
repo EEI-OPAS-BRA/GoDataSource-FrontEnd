@@ -125,6 +125,7 @@ export class OutbreakAndOutbreakTemplateHelperService {
             }
           }),
           this.personAndRelatedHelperService.contact.generateTabsEpidemiology(undefined, {
+            selectedOutbreak: new OutbreakModel(),
             isCreate: true,
             itemData: new ContactModel(),
             options: {
@@ -163,6 +164,7 @@ export class OutbreakAndOutbreakTemplateHelperService {
             }
           }),
           this.personAndRelatedHelperService.contactOfContact.generateTabsEpidemiology(undefined, {
+            selectedOutbreak: new OutbreakModel(),
             isCreate: true,
             itemData: new ContactOfContactModel(),
             options: {

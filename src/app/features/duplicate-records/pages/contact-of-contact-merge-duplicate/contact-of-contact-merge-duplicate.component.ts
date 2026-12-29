@@ -256,6 +256,10 @@ export class ContactOfContactMergeDuplicateComponent extends CreateViewModifyCom
               // create a full address with all fields (filter is used to remove empty strings or undefined values)
               const addressFields = [
                 address.fullAddress,
+                ...(this.selectedOutbreak?.preventAddressDeletion ?
+                  [address.logradouro, address.numero, address.complemento, address.bairro] :
+                  []
+                ),
                 address.locationId,
                 address.postalCode,
                 address.emailAddress,
@@ -306,7 +310,12 @@ export class ContactOfContactMergeDuplicateComponent extends CreateViewModifyCom
 
             // determine vaccines
             ((item.model as ContactOfContactModel).vaccinesReceived || []).forEach((vaccine) => {
-              if (vaccine.vaccine) {
+              if (
+                vaccine.vaccine || (
+                  this.selectedOutbreak?.preventVaccineDocumentDeletion &&
+                  (vaccine.date || vaccine.status)
+                )
+              ) {
                 // add to list
                 data.vaccinesReceived.push(vaccine);
               }
@@ -682,7 +691,9 @@ export class ContactOfContactMergeDuplicateComponent extends CreateViewModifyCom
               add: undefined,
               remove: {
                 label: 'LNG_COMMON_BUTTON_DELETE',
-                confirmLabel: 'LNG_DIALOG_CONFIRM_DELETE_DOCUMENT'
+                confirmLabel: 'LNG_DIALOG_CONFIRM_DELETE_DOCUMENT',
+                // the outbreak can forbid removing documents
+                visible: () => !this.selectedOutbreak?.preventVaccineDocumentDeletion
               },
               input: {
                 type: CreateViewModifyV2TabInputType.DOCUMENT,
@@ -829,7 +840,9 @@ export class ContactOfContactMergeDuplicateComponent extends CreateViewModifyCom
               add: undefined,
               remove: {
                 label: 'LNG_COMMON_BUTTON_DELETE',
-                confirmLabel: 'LNG_DIALOG_CONFIRM_DELETE_VACCINE'
+                confirmLabel: 'LNG_DIALOG_CONFIRM_DELETE_VACCINE',
+                // the outbreak can forbid removing vaccines
+                visible: () => !this.selectedOutbreak?.preventVaccineDocumentDeletion
               },
               input: {
                 type: CreateViewModifyV2TabInputType.VACCINE,
