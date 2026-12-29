@@ -524,6 +524,20 @@ export class OutbreakTemplatesListComponent
         }
       },
       {
+        field: 'requireTeamOnUserCreation',
+        label: 'LNG_OUTBREAK_TEMPLATE_FIELD_LABEL_REQUIRE_TEAM_ON_USER_CREATION',
+        notVisible: true,
+        sortable: true,
+        format: {
+          type: V2ColumnFormat.BOOLEAN
+        },
+        filter: {
+          type: V2FilterType.BOOLEAN,
+          value: '',
+          defaultValue: ''
+        }
+      },
+      {
         field: 'isContactLabResultsActive',
         label: 'LNG_OUTBREAK_TEMPLATE_FIELD_IS_CONTACT_LAB_RESULTS_ACTIVE',
         sortable: true,
@@ -931,6 +945,7 @@ export class OutbreakTemplatesListComponent
       'generateFollowUpsDateOfOnset',
       'generateFollowUpsWhenCreatingCases',
       'applyGeographicRestrictions',
+      'requireTeamOnUserCreation',
       'isContactLabResultsActive',
       'isContactsOfContactsActive',
       'periodOfFollowup',

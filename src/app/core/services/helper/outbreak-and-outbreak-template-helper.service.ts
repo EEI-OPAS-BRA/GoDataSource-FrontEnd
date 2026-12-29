@@ -485,6 +485,13 @@ export class OutbreakAndOutbreakTemplateHelperService {
       },
       {
         type: V2AdvancedFilterType.SELECT,
+        field: 'requireTeamOnUserCreation',
+        label: 'LNG_OUTBREAK_FIELD_LABEL_REQUIRE_TEAM_ON_USER_CREATION',
+        options: data.options.yesNo,
+        sortable: true
+      },
+      {
+        type: V2AdvancedFilterType.SELECT,
         field: 'allowCrossLocationCreation',
         label: 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CROSS_LOCATION_CREATION',
         options: data.options.yesNo,
@@ -727,6 +734,13 @@ export class OutbreakAndOutbreakTemplateHelperService {
         type: V2AdvancedFilterType.SELECT,
         field: 'applyGeographicRestrictions',
         label: 'LNG_OUTBREAK_TEMPLATE_FIELD_LABEL_APPLY_GEOGRAPHIC_RESTRICTIONS',
+        options: data.options.yesNo,
+        sortable: true
+      },
+      {
+        type: V2AdvancedFilterType.SELECT,
+        field: 'requireTeamOnUserCreation',
+        label: 'LNG_OUTBREAK_TEMPLATE_FIELD_LABEL_REQUIRE_TEAM_ON_USER_CREATION',
         options: data.options.yesNo,
         sortable: true
       },

@@ -19,6 +19,9 @@ export interface IPostalCodeAddress {
   city: string;
   state: string;
   stateCode: string;
+
+  // municipality IBGE code ( 7 digits )
+  ibge?: string;
 }
 
 /**
@@ -42,6 +45,7 @@ interface IViaCepResponse {
   localidade?: string;
   estado?: string;
   uf?: string;
+  ibge?: string;
   erro?: boolean | string;
 }
 
@@ -139,7 +143,8 @@ export class PostalCodeDataService {
               neighborhood: data.bairro || '',
               city: data.localidade || '',
               state: data.estado || '',
-              stateCode: data.uf || ''
+              stateCode: data.uf || '',
+              ibge: data.ibge || ''
             };
           }),
           catchError((err) => {

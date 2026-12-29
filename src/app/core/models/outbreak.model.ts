@@ -76,6 +76,7 @@ export class OutbreakModel
   isContactLabResultsActive: boolean;
   isContactsOfContactsActive: boolean;
   applyGeographicRestrictions: boolean;
+  requireTeamOnUserCreation: boolean;
   allowCrossLocationCreation: boolean;
   allowCaseCrossLocationCreation: boolean;
   allowNotificationLocationAccess: boolean;
@@ -185,6 +186,7 @@ export class OutbreakModel
     this.isContactLabResultsActive = _.get(data, 'isContactLabResultsActive', false);
     this.isContactsOfContactsActive = _.get(data, 'isContactsOfContactsActive', false);
     this.applyGeographicRestrictions = _.get(data, 'applyGeographicRestrictions', false);
+    this.requireTeamOnUserCreation = _.get(data, 'requireTeamOnUserCreation', false);
     this.allowCrossLocationCreation = _.get(data, 'allowCrossLocationCreation', false);
     this.allowCaseCrossLocationCreation = _.get(data, 'allowCaseCrossLocationCreation', false);
     this.allowNotificationLocationAccess = _.get(data, 'allowNotificationLocationAccess', false);
