@@ -79,6 +79,8 @@ import { LanguageModel } from '../../../../core/models/language.model';
 import { IV2Column } from '../../../../shared/components-v2/app-list-table-v2/models/column.model';
 import { IV2ActionIcon, V2ActionType } from '../../../../shared/components-v2/app-list-table-v2/models/action.model';
 import { Headers } from 'ng2-file-upload/file-upload/file-uploader.class';
+import { ImportDataTreatmentComponent } from '../import-data-treatment/import-data-treatment.component';
+import { AddressType } from '../../../../core/models/address.model';
 
 export enum ImportServerModelNames {
   CASE_LAB_RESULTS = 'labResult',
@@ -148,6 +150,116 @@ interface IImportErrorDetailsProcessedImported {
   };
 }
 
+/**
+ * Normalize a name for comparing: lower case, no accents, only letters & numbers
+ */
+const normalizeMappingName = (value: string): string => {
+  return (value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+};
+
+/**
+ * Address columns created by the SINAN treatments ( same as the R script ) => person address ( level 0 - residence, level 1 - notification )
+ */
+const SINAN_ADDRESS_COLUMNS: {
+  column: (normalizedName: string) => boolean,
+  destination: string,
+  level: number
+}[] = [{
+  column: (name) => name === 'enderecoresi',
+  destination: 'addresses[].typeId',
+  level: 0
+}, {
+  column: (name) => name === 'endereco',
+  destination: 'addresses[].addressLine1',
+  level: 0
+}, {
+  column: (name) => /^municipio.*res/.test(name),
+  destination: 'addresses[].locationId',
+  level: 0
+}, {
+  column: (name) => name === 'telefone',
+  destination: 'addresses[].phoneNumber',
+  level: 0
+}, {
+  column: (name) => name === 'cidaderesi',
+  destination: 'addresses[].city',
+  level: 0
+}, {
+  column: (name) => name === 'cidadenoti',
+  destination: 'addresses[].city',
+  level: 1
+}, {
+  // notifying unit name ( CNES dictionary, e.g. "Unidade notificadora" ) - not the code ( ID_UNIDADE )
+  column: (name) => name.includes('unidade') && !name.startsWith('id'),
+  destination: 'addresses[].addressLine1',
+  level: 1
+}, {
+  column: (name) => name === 'endereconoti',
+  destination: 'addresses[].typeId',
+  level: 1
+}, {
+  column: (name) => /^municipio.*not/.test(name),
+  destination: 'addresses[].locationId',
+  level: 1
+}, {
+  // document type created by the SINAN treatments ( "CNS" when ID_CNS_SUS is filled ) & the document number
+  column: (name) => /^tipodedocumento\d*$/.test(name),
+  destination: 'documents[].type',
+  level: 0
+}, {
+  column: (name) => name === 'idcnssus',
+  destination: 'documents[].number',
+  level: 0
+}];
+
+/**
+ * Document type values created by the SINAN treatments ( e.g. "CNS" )
+ */
+const SINAN_DOCUMENT_TYPES: {
+  [normalizedValue: string]: string
+} = {
+  cns: 'LNG_REFERENCE_DATA_CATEGORY_DOCUMENT_TYPE_CNS',
+  cpf: 'LNG_REFERENCE_DATA_CATEGORY_DOCUMENT_TYPE_CPF'
+};
+
+/**
+ * Address type values created by the SINAN treatments ( "Endereço RESI" / "Endereço NOTI" )
+ */
+const SINAN_ADDRESS_TYPES: {
+  [normalizedValue: string]: string
+} = {
+  enderecoresi: AddressType.CURRENT_ADDRESS,
+  endereconoti: 'LNG_REFERENCE_DATA_CATEGORY_ADDRESS_TYPE_NOTIFICATION'
+};
+
+/**
+ * SINAN codes => GoData options ( by file column )
+ * - CS_GESTANT: 1/2/3 - trimester, 4 - unknown trimester, 5 - not pregnant, 6 - not applicable & 9 - unknown => none ( unmapped values block the import )
+ */
+const SINAN_OPTION_VALUES: {
+  [column: string]: {
+    [code: string]: string
+  }
+} = {
+  CS_SEXO: {
+    M: 'LNG_REFERENCE_DATA_CATEGORY_GENDER_MALE',
+    F: 'LNG_REFERENCE_DATA_CATEGORY_GENDER_FEMALE'
+  },
+  CS_GESTANT: {
+    1: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_YES_FIRST_TRIMESTER',
+    2: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_YES_SECOND_TRIMESTER',
+    3: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_YES_THIRD_TRIMESTER',
+    4: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_YES_TRIMESTER_UNKNOWN',
+    5: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_NOT_PREGNANT',
+    6: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_NONE',
+    9: 'LNG_REFERENCE_DATA_CATEGORY_PREGNANCY_STATUS_NONE'
+  }
+};
+
 @Component({
   selector: 'app-import-data',
   encapsulation: ViewEncapsulation.None,
@@ -170,6 +282,13 @@ export class ImportDataComponent
       'application/x-zip-compressed',
       'application/zip',
       'multipart/x-zip'
+    ],
+    [ImportDataExtension.DBF]: [
+      'application/dbase',
+      'application/x-dbase',
+      'application/dbf',
+      'application/x-dbf',
+      'application/vnd.dbf'
     ]
   };
 
@@ -438,10 +557,49 @@ export class ImportDataComponent
   // mapped data table element
   @ViewChild('mappedDataTable') mappedDataTable: ElementRef;
 
+  // data treatments applied in the browser before upload ( e.g. SINAN DBF files )
+  @Input() enableTreatments: boolean = false;
+  @ViewChild(ImportDataTreatmentComponent) treatmentComponent: ImportDataTreatmentComponent;
+
+  // file selected by the user, kept while a treated file is uploaded ( restored if the upload fails )
+  private _originalFileBeforeTreatment: File;
+
+  // wizard ( only when treatments are enabled ) - step before upload: 1 - select file, 2 - treatments
+  treatmentStep: number = 1;
+  readonly wizardSteps: string[] = [
+    'LNG_IMPORT_TREATMENT_WIZARD_STEP_FILE',
+    'LNG_IMPORT_TREATMENT_WIZARD_STEP_TREATMENTS',
+    'LNG_IMPORT_TREATMENT_WIZARD_STEP_MAPPING',
+    'LNG_IMPORT_TREATMENT_WIZARD_STEP_IMPORT'
+  ];
+
   // element that is editable now
   elementInEditMode: ImportableMapField | IMappedOption;
 
   // check if map fields are visible
+  get wizardStep(): number {
+    if (
+      this.failedPreValidation ||
+      this.errMsgDetails ||
+      this.asyncResponse
+    ) {
+      return 4;
+    }
+    if (this.importableObject) {
+      return 3;
+    }
+    return this.treatmentStep;
+  }
+
+  /**
+   * Case ID mask used by the treatments ( only when importing cases )
+   */
+  get treatmentCaseIdMask(): string {
+    return this.model === ImportServerModelNames.CASE ?
+      this.selectedOutbreak?.caseIdMask :
+      undefined;
+  }
+
   get areMapFieldVisible(): boolean {
     return !this.displayLoading &&
             this.importableObject &&
@@ -790,9 +948,13 @@ export class ImportDataComponent
     if (!(FileLikeObject.prototype as any)._createFromObjectPrev) {
       (FileLikeObject.prototype as any)._createFromObjectPrev = FileLikeObject.prototype._createFromObject;
       FileLikeObject.prototype._createFromObject = (file: File) => {
+        const fileExtension: string = file.name && file.name.lastIndexOf('.') > -1 ?
+          file.name.substr(file.name.lastIndexOf('.')).toLowerCase() :
+          '';
         (FileLikeObject.prototype as any)._createFromObjectPrev({
           size: file.size,
-          type: file.type ?
+          // browsers report different mimes for DBF files ( or none )
+          type: file.type && fileExtension !== ImportDataExtension.DBF ?
             file.type : (
               file.name && file.name.lastIndexOf('.') > -1 ? (
                 _.isArray(this.allowedMimeTypesMap[file.name.substr(file.name.lastIndexOf('.')).toLowerCase()]) ?
@@ -868,6 +1030,16 @@ export class ImportDataComponent
 
     // handle server errors
     this.uploader.onErrorItem = (_file, err: any) => {
+      // restore the file selected by the user ( treatments are applied again on the next upload )
+      if (this._originalFileBeforeTreatment) {
+        const originalFile: File = this._originalFileBeforeTreatment;
+        this._originalFileBeforeTreatment = undefined;
+        setTimeout(() => {
+          this.uploader.clearQueue();
+          this.uploader.addToQueue([originalFile]);
+        });
+      }
+
       // display toast
       try {
         err = _.isObject(err) ? err : JSON.parse(err);
@@ -1569,6 +1741,9 @@ export class ImportDataComponent
       this.mappedFields.push(importableItem);
     });
 
+    // columns that weren't mapped - try similar names ( e.g. CS_RACA => Raça, DT_NASC => Data de nascimento )
+    this.suggestSimilarFieldMappings(mapOfRequiredDestinationFields);
+
     // do we still have required fields? then we need to add a field map for each one of them  to force user to enter data
     _.each(mapOfRequiredDestinationFields, (_n: boolean, property: string) => {
       // create
@@ -1595,6 +1770,179 @@ export class ImportDataComponent
     this._displayLoading = false;
     this._displayLoadingLocked = false;
     this.progress = null;
+
+    // map sub-options automatically ( same as the "Map sub-options" button )
+    // - after the form is displayed & validated, otherwise we don't know if there is something to map
+    const importableObject: ImportableFileModel = this.importableObject;
+    setTimeout(() => {
+      // file changed / page left in the meantime ?
+      if (
+        !importableObject ||
+        this.importableObject !== importableObject
+      ) {
+        return;
+      }
+
+      // anything to map ?
+      this.validateData();
+      if (this.needToMapOptions) {
+        this.retrieveDistinctValues();
+      }
+    }, 100);
+  }
+
+  /**
+   * Map file columns that weren't mapped by exact name to model properties with a similar name
+   * - known health system columns ( SINAN ), e.g. DT_NOTIFIC => date of reporting
+   * - same name ignoring accents, case, spaces & symbols
+   * - name without the SINAN prefixes ( CS_, NM_, DT_, ID_, NU_, TP_ ... ), e.g. CS_RACA => Raça
+   * - partial names aren't used ( they matched unrelated properties, e.g. ID_UNIDADE => transfer refused to treatment unit )
+   * - only top level properties, each property used once; the user reviews the suggestions
+   */
+  private suggestSimilarFieldMappings(mapOfRequiredDestinationFields: {
+    [property: string]: boolean
+  }): void {
+    // known SINAN columns
+    const aliases: {
+      [column: string]: string
+    } = {
+      NM_PACIENT: 'firstName',
+      DT_NASC: 'dob',
+      DT_NOTIFIC: 'dateOfReporting',
+      CS_SEXO: 'gender',
+      DT_SIN_PRI: 'dateOfOnset',
+      CS_GESTANT: 'pregnancyStatus',
+      CLASSI_FIN: 'classification',
+      CLASSIFICACAO: 'classification',
+      EVOLUCAO: 'outcomeId'
+    };
+
+    // case ID created by the treatments ( notification number in the outbreak case ID mask ) - only for cases
+    if (this.model === ImportServerModelNames.CASE) {
+      aliases.ID_CASO = 'visualId';
+    }
+
+    // used columns & properties
+    const usedSources: Set<string> = new Set();
+    const usedDestinations: Set<string> = new Set();
+    this.mappedFields.forEach((item) => {
+      if (item.sourceField) {
+        usedSources.add(item.sourceField);
+      }
+      if (item.destinationField) {
+        usedDestinations.add(item.destinationField);
+      }
+    });
+
+    // candidate properties ( top level only )
+    const candidates: {
+      property: string,
+      names: string[]
+    }[] = Object.keys(this.importableObject.modelPropertiesKeyValueMap || {})
+      .filter((property) => property.indexOf('[') < 0 && property.indexOf('.') < 0)
+      .map((property) => {
+        const label: string = this.i18nService.instant(this.importableObject.modelPropertiesKeyValueMap[property] || '');
+        return {
+          property,
+          names: [
+            normalizeMappingName(label),
+            normalizeMappingName(property)
+          ].filter((name) => !!name)
+        };
+      });
+
+    // find a property for a column
+    const findProperty = (column: string): string => {
+      // known column
+      const alias: string = aliases[column.toUpperCase()];
+      if (
+        alias &&
+        this.importableObject.modelPropertiesKeyValueMap[alias] &&
+        !usedDestinations.has(alias)
+      ) {
+        return alias;
+      }
+
+      // same name / name without prefix
+      const normalized: string = normalizeMappingName(column);
+      const withoutPrefix: string = normalizeMappingName(column.replace(/^(cs|nm|dt|id|nu|tp|sg|co|ds|st)_/i, ''));
+      const available = candidates.filter((candidate) => !usedDestinations.has(candidate.property));
+      const matches = available.filter((candidate) => candidate.names.includes(normalized) || candidate.names.includes(withoutPrefix));
+
+      // only unique matches
+      return matches.length === 1 ?
+        matches[0].property :
+        undefined;
+    };
+
+    // SINAN address columns ( otherwise records fail with "One of the addresses must be set as Current address" )
+    (this.importableObject.fileHeaders || []).forEach((column: string) => {
+      // already mapped ?
+      if (
+        !column ||
+        usedSources.has(column)
+      ) {
+        return;
+      }
+
+      // address column ?
+      const normalizedColumn: string = normalizeMappingName(column);
+      const addressColumn = SINAN_ADDRESS_COLUMNS.find((item) => item.column(normalizedColumn));
+      if (
+        !addressColumn ||
+        this.importableObject.modelPropertiesKeyValueMap[addressColumn.destination] === undefined ||
+        this.mappedFields.some((item) => item.destinationField === addressColumn.destination && item.getSourceDestinationLevel(0) === addressColumn.level)
+      ) {
+        return;
+      }
+
+      // create map
+      const importableItem = new ImportableMapField(
+        addressColumn.destination,
+        column,
+        this.importableObject
+      );
+      importableItem.setSourceDestinationLevel(
+        0,
+        addressColumn.level
+      );
+      this.addMapOptionsIfNecessary(importableItem);
+      this.mappedFields.push(importableItem);
+      usedSources.add(column);
+    });
+
+    // map
+    (this.importableObject.fileHeaders || []).forEach((column: string) => {
+      // already mapped / multi level column ?
+      if (
+        !column ||
+        usedSources.has(column) ||
+        column.indexOf(' [') > -1
+      ) {
+        return;
+      }
+
+      // find
+      const property: string = findProperty(column);
+      if (!property) {
+        return;
+      }
+
+      // create map
+      const importableItem = new ImportableMapField(
+        property,
+        column,
+        this.importableObject
+      );
+      this.addMapOptionsIfNecessary(importableItem);
+      if (mapOfRequiredDestinationFields[importableItem.destinationField]) {
+        importableItem.readonly = true;
+        delete mapOfRequiredDestinationFields[importableItem.destinationField];
+      }
+      this.mappedFields.push(importableItem);
+      usedSources.add(column);
+      usedDestinations.add(property);
+    });
   }
 
   /**
@@ -1731,6 +2079,28 @@ export class ImportDataComponent
               destinationOpt = sourceOption;
             }
           }
+        } else if (
+          SINAN_OPTION_VALUES[(importableItem.sourceFieldWithoutIndexes || '').toUpperCase()] &&
+          SINAN_OPTION_VALUES[(importableItem.sourceFieldWithoutIndexes || '').toUpperCase()][sourceOption] &&
+          this.importableObject.modelPropertyValuesMapChildMap[importableItem.destinationField] &&
+          this.importableObject.modelPropertyValuesMapChildMap[importableItem.destinationField][SINAN_OPTION_VALUES[(importableItem.sourceFieldWithoutIndexes || '').toUpperCase()][sourceOption]] !== undefined
+        ) {
+          // SINAN codes ( e.g. CS_SEXO = M )
+          destinationOpt = SINAN_OPTION_VALUES[(importableItem.sourceFieldWithoutIndexes || '').toUpperCase()][sourceOption];
+        } else if (
+          importableItem.destinationField === 'addresses[].typeId' &&
+          SINAN_ADDRESS_TYPES[normalizeMappingName(sourceOption)]
+        ) {
+          // SINAN treatments address types
+          destinationOpt = SINAN_ADDRESS_TYPES[normalizeMappingName(sourceOption)];
+        } else if (
+          importableItem.destinationField === 'documents[].type' &&
+          SINAN_DOCUMENT_TYPES[normalizeMappingName(sourceOption)] &&
+          this.importableObject.modelPropertyValuesMapChildMap[importableItem.destinationField] &&
+          this.importableObject.modelPropertyValuesMapChildMap[importableItem.destinationField][SINAN_DOCUMENT_TYPES[normalizeMappingName(sourceOption)]] !== undefined
+        ) {
+          // SINAN treatments document types ( only if the reference data exists )
+          destinationOpt = SINAN_DOCUMENT_TYPES[normalizeMappingName(sourceOption)];
         } else if (this.importableObject.modelPropertyValuesMapIndex[importableItem.destinationField]) {
           destinationOpt = this.importableObject.modelPropertyValuesMapIndex[importableItem.destinationField][sourceOptReduced];
         }
@@ -2155,9 +2525,89 @@ export class ImportDataComponent
   }
 
   /**
+   * Wizard - can go to step ? ( only steps before upload can be selected )
+   */
+  public canGoToStep(step: number): boolean {
+    // file already uploaded ?
+    if (
+      this.displayLoading ||
+      this.importableObject ||
+      this.failedPreValidation
+    ) {
+      return false;
+    }
+
+    // select file
+    if (step === 1) {
+      return true;
+    }
+
+    // treatments need a file that can be read in the browser
+    return step === 2 &&
+      this.uploader?.queue.length > 0 &&
+      !!this.treatmentComponent?.canTreat;
+  }
+
+  /**
+   * Wizard - go to step
+   */
+  public goToStep(step: number): void {
+    if (!this.canGoToStep(step)) {
+      return;
+    }
+    this.treatmentStep = step;
+  }
+
+  /**
+   * Wizard - continue
+   */
+  public continueWizard(): void {
+    // no file ?
+    if (
+      !this.uploader ||
+      this.uploader.queue.length < 1
+    ) {
+      return;
+    }
+
+    // select file => treatments
+    if (
+      this.treatmentStep === 1 &&
+      this.canGoToStep(2)
+    ) {
+      this.treatmentStep = 2;
+      return;
+    }
+
+    // upload ( treated ) file => mapping
+    this.uploadFile();
+  }
+
+  /**
      * Upload file
      */
   public uploadFile() {
+    // treat file before sending it ?
+    if (
+      this.enableTreatments &&
+      this.treatmentComponent &&
+      this.uploader.queue.length > 0
+    ) {
+      // file not read yet ?
+      if (!this.treatmentComponent.ready) {
+        this.displayError('LNG_IMPORT_TREATMENT_ERROR_FILE_NOT_READY');
+        return;
+      }
+
+      // replace the file with the treated one
+      const treatedFile: File = this.treatmentComponent.buildFile();
+      if (treatedFile) {
+        this._originalFileBeforeTreatment = this.uploader.queue[0]._file;
+        this.uploader.clearQueue();
+        this.uploader.addToQueue([treatedFile]);
+      }
+    }
+
     // display loading
     this._displayLoading = true;
     this._displayLoadingLocked = true;
@@ -2485,6 +2935,7 @@ export class ImportDataComponent
     this.updateNotMappedFileColumnsData();
     this.decryptPassword = null;
     this.loadedImportMapping = null;
+    this.treatmentStep = 1;
 
     // update visible items count
     this.updateVisibleItemsCount();

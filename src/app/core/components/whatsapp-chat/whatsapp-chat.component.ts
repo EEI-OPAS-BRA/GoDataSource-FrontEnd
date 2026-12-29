@@ -35,6 +35,11 @@ export class WhatsappChatComponent implements OnInit, OnDestroy {
   selectedTemplateId: string;
   message: string;
 
+  // image of the selected message ( sent through the clipboard - WhatsApp Web links accept only text )
+  image: string;
+  imageFileName: string;
+  private _imagePngBlob: Promise<Blob>;
+
   // subscriptions
   private _openSubscription: Subscription;
   private _loadSubscription: Subscription;
@@ -117,6 +122,7 @@ export class WhatsappChatComponent implements OnInit, OnDestroy {
     this.templates = [];
     this.selectedTemplateId = undefined;
     this.message = '';
+    this.setImage(undefined);
     this.visible = true;
     this.minimized = false;
 
@@ -126,7 +132,7 @@ export class WhatsappChatComponent implements OnInit, OnDestroy {
     this.changeDetectorRef.detectChanges();
 
     const qb = new RequestQueryBuilder();
-    qb.fields('id', 'title', 'message', 'appliesTo', 'active', 'outbreakId');
+    qb.fields('id', 'title', 'message', 'appliesTo', 'active', 'outbreakId', 'image', 'imageEnabled');
     qb.filter.where({
       outbreakId: recipient.outbreakId
     });
@@ -186,6 +192,60 @@ export class WhatsappChatComponent implements OnInit, OnDestroy {
         this.recipient
       ) :
       '';
+
+    // image
+    this.setImage(
+      template?.sendsImage ?
+        template.image :
+        undefined
+    );
+  }
+
+  /**
+   * Set the image sent together with the message
+   * - the png used by the clipboard is prepared right away, so copying happens while the click is still being handled
+   */
+  private setImage(image: string): void {
+    this.image = image;
+    this.imageFileName = WhatsappChatService.imageFileName(image);
+    this._imagePngBlob = undefined;
+    if (image) {
+      this._imagePngBlob = WhatsappChatService.imageToPngBlob(image);
+
+      // errors are handled when copying
+      this._imagePngBlob.catch(() => {});
+    }
+  }
+
+  /**
+   * Copy the image to the clipboard
+   * - resolves with true if the image was copied
+   */
+  private copyImageToClipboard(): Promise<boolean> {
+    // no image ?
+    if (!this._imagePngBlob) {
+      return Promise.resolve(false);
+    }
+
+    // copy
+    return this._imagePngBlob
+      .then((blob) => WhatsappChatService.copyImageToClipboard(blob))
+      .then(() => true)
+      .catch(() => false);
+  }
+
+  /**
+   * Copy the image ( again ) to the clipboard
+   */
+  copyImage(): void {
+    this.copyImageToClipboard()
+      .then((copied) => {
+        if (copied) {
+          this.toastV2Service.success('LNG_WHATSAPP_CHAT_IMAGE_COPIED');
+        } else {
+          this.toastV2Service.notice('LNG_WHATSAPP_CHAT_IMAGE_COPY_FAILED');
+        }
+      });
   }
 
   /**
@@ -197,6 +257,31 @@ export class WhatsappChatComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // no image ?
+    if (!this.image) {
+      this.openWhatsappWeb();
+      return;
+    }
+
+    // copy the image first ( the browser copies only while this page has the focus ), then open the conversation
+    this.copyImageToClipboard()
+      .then((copied) => {
+        // open conversation
+        this.openWhatsappWeb();
+
+        // tell the user how to attach the image
+        if (copied) {
+          this.toastV2Service.success('LNG_WHATSAPP_CHAT_IMAGE_COPIED');
+        } else {
+          this.toastV2Service.notice('LNG_WHATSAPP_CHAT_IMAGE_COPY_FAILED');
+        }
+      });
+  }
+
+  /**
+   * Open the WhatsApp Web conversation with the message ready to be sent
+   */
+  private openWhatsappWeb(): void {
     // open WhatsApp Web in a small window docked on the right side of the screen
     // ( same window for all messages, so the browser session is reused )
     const whatsappWindow = window.open(
@@ -233,6 +318,7 @@ export class WhatsappChatComponent implements OnInit, OnDestroy {
     this.stopLoading();
     this.visible = false;
     this.recipient = undefined;
+    this.setImage(undefined);
     this.changeDetectorRef.detectChanges();
   }
 }

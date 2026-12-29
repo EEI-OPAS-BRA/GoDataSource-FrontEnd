@@ -27,6 +27,7 @@ import {
 } from '../../../../core/services/helper/models/dialog-v2.model';
 import { I18nService } from '../../../../core/services/helper/i18n.service';
 import * as momentOriginal from 'moment/moment';
+import { AppMessages } from '../../../../core/enums/app-messages.enum';
 
 @Component({
   selector: 'app-user-list',
@@ -113,6 +114,9 @@ export class UserListComponent extends ListComponent<UserModel, IV2Column> imple
   ngOnDestroy() {
     // release parent resources
     super.onDestroy();
+
+    // remove global notifications
+    this.toastV2Service.hide(AppMessages.APP_MESSAGE_CURRENT_USER_WITHOUT_TEAM);
   }
 
   /**
@@ -948,6 +952,7 @@ export class UserListComponent extends ListComponent<UserModel, IV2Column> imple
   refreshListCount(applyHasMoreLimit?: boolean) {
     // reset
     this.pageCount = undefined;
+    this.toastV2Service.hide(AppMessages.APP_MESSAGE_CURRENT_USER_WITHOUT_TEAM);
 
     // set apply value
     if (applyHasMoreLimit !== undefined) {
@@ -981,6 +986,18 @@ export class UserListComponent extends ListComponent<UserModel, IV2Column> imple
       )
       .subscribe((response) => {
         this.pageCount = response;
+
+        // the current user is always listed, except when not in a team
+        if (
+          response.count < 1 &&
+          !this.filtersApplied
+        ) {
+          this.toastV2Service.notice(
+            'LNG_API_ERROR_CODE_CURRENT_USER_WITHOUT_TEAM',
+            undefined,
+            AppMessages.APP_MESSAGE_CURRENT_USER_WITHOUT_TEAM
+          );
+        }
       });
   }
 

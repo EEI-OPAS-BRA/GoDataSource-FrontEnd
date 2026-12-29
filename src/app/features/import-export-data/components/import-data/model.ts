@@ -9,7 +9,9 @@ export enum ImportDataExtension {
   XLSX = '.xlsx',
   ODS = '.ods',
   JSON = '.json',
-  ZIP = '.zip'
+  ZIP = '.zip',
+  // converted to csv in the browser before upload ( data treatments )
+  DBF = '.dbf'
 }
 
 export interface IModelArrayProperties {

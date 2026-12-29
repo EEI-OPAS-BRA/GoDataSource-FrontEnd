@@ -36,7 +36,8 @@ export class ImportContactDataComponent implements OnInit, OnDestroy {
     ImportDataExtension.XLSX,
     ImportDataExtension.ODS,
     ImportDataExtension.JSON,
-    ImportDataExtension.ZIP
+    ImportDataExtension.ZIP,
+    ImportDataExtension.DBF
   ];
 
   displayLoading: boolean = true;

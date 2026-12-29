@@ -46,7 +46,8 @@ export class OutbreakDataResolver implements IMapResolverV2<OutbreakModel> {
     qb.fields(
       'id',
       'name',
-      'deleted'
+      'deleted',
+      'requireTeamOnUserCreation'
     );
 
     // do we need to retrieve deleted outbreaks ?

@@ -19,6 +19,7 @@ import { RequestFilterGenerator } from '../../../../core/helperClasses/request-q
 import { catchError, takeUntil } from 'rxjs/operators';
 import { DialogV2Service } from '../../../../core/services/helper/dialog-v2.service';
 import { OutbreakModel } from '../../../../core/models/outbreak.model';
+import { TeamModel } from '../../../../core/models/team.model';
 import { LanguageModel } from '../../../../core/models/language.model';
 import { ILabelValuePairModel } from '../../../../shared/forms-v2/core/label-value-pair.model';
 import * as _ from 'lodash';
@@ -96,7 +97,14 @@ export class UserCreateViewModifyComponent extends CreateViewModifyComponent<Use
   /**
    * Data initialized
    */
-  protected initializedData(): void {}
+  protected initializedData(): void {
+    // retrieved from teams, since members are kept in the team
+    if (this.isView) {
+      this.itemData.teamIds = (this.activatedRoute.snapshot.data.team as IResolverV2ResponseModel<TeamModel>).list
+        .filter((team) => team.userIds?.includes(this.itemData.id))
+        .map((team) => team.id);
+    }
+  }
 
   /**
    * Initialize page title
@@ -228,6 +236,9 @@ export class UserCreateViewModifyComponent extends CreateViewModifyComponent<Use
    * Initialize tabs - Details
    */
   private initializeTabsPersonal(): ICreateViewModifyV2Tab {
+    const activeOutbreak: OutbreakModel = (this.activatedRoute.snapshot.data.outbreak as IResolverV2ResponseModel<OutbreakModel>)
+      .map[this.authUser.activeOutbreakId];
+    const teamOptions: ILabelValuePairModel[] = (this.activatedRoute.snapshot.data.team as IResolverV2ResponseModel<TeamModel>).options;
     const tab: ICreateViewModifyV2Tab = {
       type: CreateViewModifyV2TabInputType.TAB,
       name: 'details',
@@ -306,6 +317,25 @@ export class UserCreateViewModifyComponent extends CreateViewModifyComponent<Use
               validators: {
                 required: () => true
               }
+            },
+            {
+              type: CreateViewModifyV2TabInputType.SELECT_MULTIPLE,
+              name: 'teamIds',
+              placeholder: () => 'LNG_USER_FIELD_LABEL_TEAMS',
+              description: () => 'LNG_USER_FIELD_LABEL_TEAMS_DESCRIPTION',
+              value: {
+                get: () => this.itemData.teamIds,
+                set: (value) => {
+                  // set data
+                  this.itemData.teamIds = value;
+                }
+              },
+              options: teamOptions,
+              validators: {
+                // without teams to choose from, the API explains why the user can't be created
+                required: () => this.isCreate && teamOptions.length > 0 && !!activeOutbreak?.requireTeamOnUserCreation
+              },
+              visible: () => this.isCreate || (this.isView && TeamModel.canList(this.authUser))
             },
             {
               type: CreateViewModifyV2TabInputType.SELECT_SINGLE,

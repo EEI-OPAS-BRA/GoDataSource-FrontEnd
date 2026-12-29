@@ -894,6 +894,20 @@ export class OutbreakListComponent extends ListComponent<OutbreakModel, IV2Colum
         }
       },
       {
+        field: 'requireTeamOnUserCreation',
+        label: 'LNG_OUTBREAK_FIELD_LABEL_REQUIRE_TEAM_ON_USER_CREATION',
+        notVisible: true,
+        sortable: true,
+        format: {
+          type: V2ColumnFormat.BOOLEAN
+        },
+        filter: {
+          type: V2FilterType.BOOLEAN,
+          value: '',
+          defaultValue: ''
+        }
+      },
+      {
         field: 'allowCrossLocationCreation',
         label: 'LNG_OUTBREAK_FIELD_LABEL_ALLOW_CROSS_LOCATION_CREATION',
         notVisible: true,
@@ -1392,6 +1406,7 @@ export class OutbreakListComponent extends ListComponent<OutbreakModel, IV2Colum
       'contactIdMask',
       'contactOfContactIdMask',
       'applyGeographicRestrictions',
+      'requireTeamOnUserCreation',
       'allowCrossLocationCreation',
       'allowCaseCrossLocationCreation',
       'allowNotificationLocationAccess',

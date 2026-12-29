@@ -39,6 +39,10 @@ export class TeamNotificationOccurrenceModel {
   personType: string;
   personName: string;
   questionText: string;
+  // record deleted after the alert was triggered ( can't be opened anymore )
+  personDeleted: boolean;
+  // record outside the user's locations ( can't be opened )
+  personNoAccess: boolean;
 
   /**
      * Constructor
@@ -61,6 +65,8 @@ export class TeamNotificationOccurrenceModel {
     this.personType = _.get(data, 'personType');
     this.personName = _.get(data, 'personName');
     this.questionText = _.get(data, 'questionText');
+    this.personDeleted = _.get(data, 'personDeleted', false);
+    this.personNoAccess = _.get(data, 'personNoAccess', false);
 
     // triggered at
     this.triggeredAt = _.get(data, 'triggeredAt');

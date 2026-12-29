@@ -728,6 +728,14 @@ export class TopnavComponent implements OnInit, OnDestroy {
         details += `<p class="gd-team-notification-card-record">${this.escapeHtml(recordLabel)}</p>`;
       }
 
+      // record deleted
+      if (item.personDeleted) {
+        details += `<p class="gd-team-notification-card-record-deleted">${this.escapeHtml(this.i18nService.instant('LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_DELETED'))}</p>`;
+      } else if (item.personNoAccess) {
+        // record outside the user's locations
+        details += `<p class="gd-team-notification-card-record-deleted">${this.escapeHtml(this.i18nService.instant('LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_RECORD_NO_ACCESS'))}</p>`;
+      }
+
       // question
       if (item.questionText) {
         details += `<p class="gd-team-notification-card-question">${this.escapeHtml(this.i18nService.instant('LNG_TEAM_NOTIFICATION_QUESTIONNAIRE_ALERT_QUESTION'))}: ${this.escapeHtml(this.translateIfToken(item.questionText))}</p>`;
@@ -925,7 +933,7 @@ export class TopnavComponent implements OnInit, OnDestroy {
             handler
           );
         },
-        visible: (): boolean => item.isQuestionnaireAlert && !!this.getQuestionnaireAlertPersonLink(item)
+        visible: (): boolean => item.isQuestionnaireAlert && !item.personDeleted && !item.personNoAccess && !!this.getQuestionnaireAlertPersonLink(item)
       }, {
         type: V2SideDialogConfigInputType.BUTTON,
         name: `notification-mark-read-${item.id}`,
