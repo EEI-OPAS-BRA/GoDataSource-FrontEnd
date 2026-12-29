@@ -421,6 +421,8 @@ export class CaseHelperModel {
                   optionalMandatoryChildFields: data.selectedOutbreak?.optionalCaseContactAddressFields ?
                     ['typeId', 'locationId'] :
                     undefined,
+                  // health unit responsible for the follow-up ( CNES )
+                  healthUnitSearch: true,
                   value: {
                     get: (index: number) => {
                       return data.itemData.addresses[index];

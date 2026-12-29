@@ -264,6 +264,31 @@
                       {{'LNG_IMPORT_TREATMENT_BUTTON_LOAD_DICTIONARY' | translate}}
                     </button>
                   </div>
+                  <div
+                    *ngIf="isCnesRule(rule) && enabled && (cnesLoading || cnesRowsCount || cnesNotFound.size || cnesFailed.size)"
+                    class="gd-import-treatment-dictionary">
+                    <span
+                      *ngIf="cnesLoading"
+                      class="gd-import-treatment-pill">{{'LNG_IMPORT_TREATMENT_CNES_LOADING' | translate}}</span>
+                    <span
+                      *ngIf="cnesRowsCount"
+                      class="gd-import-treatment-pill">{{'LNG_IMPORT_TREATMENT_CNES_ROWS' | translate:{ rows: cnesRowsCount } }}</span>
+                    <span
+                      *ngIf="cnesNotFound.size"
+                      class="gd-import-treatment-pill gd-import-treatment-pill-warn">{{'LNG_IMPORT_TREATMENT_CNES_NOT_FOUND' | translate:{ codes: cnesNotFound.size } }}</span>
+                    <span
+                      *ngIf="cnesFailed.size"
+                      class="gd-import-treatment-pill gd-import-treatment-pill-warn">{{'LNG_IMPORT_TREATMENT_CNES_FAILED' | translate:{ codes: cnesFailed.size } }}</span>
+                    <button
+                      *ngIf="cnesFailed.size && !cnesLoading"
+                      type="button"
+                      mat-button
+                      color="primary"
+                      (click)="retryCnes()">
+                      <mat-icon>refresh</mat-icon>
+                      {{'LNG_IMPORT_TREATMENT_BUTTON_RETRY_CNES' | translate}}
+                    </button>
+                  </div>
                 </td>
                 <td
                   class="gd-import-treatment-table-actions">

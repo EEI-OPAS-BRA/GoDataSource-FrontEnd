@@ -28,6 +28,7 @@ import { TeamDataService } from './data/team.data.service';
 import { TeamNotificationDataService } from './data/team-notification.data.service';
 import { WhatsappMessageDataService } from './data/whatsapp-message.data.service';
 import { PostalCodeDataService } from './data/postal-code.data.service';
+import { HealthUnitDataService } from './data/health-unit.data.service';
 import { AttachmentDataService } from './data/attachment.data.service';
 import { StorageService } from './helper/storage.service';
 import { LoggerService } from './helper/logger.service';
@@ -294,6 +295,7 @@ export const services: any[] = [
   TeamNotificationDataService,
   WhatsappMessageDataService,
   PostalCodeDataService,
+  HealthUnitDataService,
   AuditLogDataService,
   HelpDataService,
   GlobalEntitySearchDataService,
